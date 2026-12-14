@@ -1,0 +1,115 @@
+import io
+import json
+import os
+import tempfile
+import threading
+import unittest
+from http.client import HTTPConnection
+from unittest.mock import patch
+
+import app
+
+class BoardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp=tempfile.TemporaryDirectory()
+        app.DB=cls.tmp.name+"/test.db"
+        app.init()
+        class Quiet(app.Handler):
+            def log_message(self,*args):
+                pass
+        cls.server=app.ThreadingHTTPServer(("127.0.0.1",0),Quiet)
+        cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        self.cookie=""
+        self.call("/api/board")
+
+    def call(self,path,body=None,extra=None):
+        conn=HTTPConnection("127.0.0.1",self.server.server_port,timeout=4)
+        headers={"Cookie":self.cookie,"Content-Type":"application/json"}
+        headers.update(extra or {})
+        conn.request("GET" if body is None else "POST",path,
+                     None if body is None else json.dumps(body),headers)
+        res=conn.getresponse()
+        if res.getheader("Set-Cookie"):
+            self.cookie=res.getheader("Set-Cookie").split(";",1)[0]
+        raw=res.read()
+        conn.close()
+        return res.status,json.loads(raw) if res.getheader("Content-Type","").startswith("application/json") else raw
+
+    def status(self,b,n):
+        return next(r["status"] for r in b["rooms"] if r["number"]==n)
+
+    def test_seed_and_arrivals(self):
+        s,b=self.call("/api/board")
+        self.assertEqual(s,200)
+        self.assertEqual(len(b["rooms"]),10)
+        self.assertEqual([r["number"] for r in b["rooms"][:2]],[102,103])
+        self.assertIn(b"Housekeeping",self.call("/")[1])
+
+    def test_turnover(self):
+        s,b=self.call("/api/rooms/101/checkout",{})
+        self.assertEqual((s,self.status(b,101)),(200,"dirty"))
+        self.assertEqual(self.call("/api/rooms/101/checkout",{})[0],409)
+        s,b=self.call("/api/rooms/101/assign",{"cleaner":"Maya Patel"})
+        t=[t for t in b["tasks"] if t["room"]==101 and t["kind"]=="cleaning"]
+        self.assertEqual((s,len(t),t[0]["assignee"]),(200,1,"Maya Patel"))
+        s,b=self.call("/api/rooms/101/clean",{})
+        self.assertEqual((s,self.status(b,101)),(200,"ready"))
+        self.assertEqual(next(x["done"] for x in b["tasks"] if x["id"]==t[0]["id"]),1)
+
+    def test_booking_sample(self):
+        e={"event_id":"e1","type":"checkout","room":"101","occurred_at":"2027-01-10T10:00:00Z"}
+        self.assertEqual(self.call("/api/booking-events",e)[1]["outcome"],"applied")
+        self.assertEqual(self.call("/api/booking-events",e)[1]["outcome"],"duplicate")
+        self.call("/api/booking-events",{"event_id":"e2","type":"checkin","room":102,"occurred_at":"2027-01-10T14:00:00Z"})
+        _,b=self.call("/api/booking-events",{"event_id":"e3","type":"checkout","room":102,"occurred_at":"2027-01-10T09:00:00Z"})
+        self.assertEqual((b["outcome"],self.status(b,101),self.status(b,102)),("older_or_equal","dirty","occupied"))
+        self.assertEqual(sum(t["room"]==101 and not t["done"] and t["kind"]=="cleaning" for t in b["tasks"]),1)
+        self.assertEqual(self.call("/api/booking-events",{**e,"room":102})[0],409)
+
+    def test_llm_files_grounded_notes(self):
+        data={"review":False,"items":[{"kind":"amenity","quote":"extra towels"},{"kind":"preference","quote":"skip cleaning today"}]}
+        wire={"choices":[{"message":{"content":json.dumps(data)}}]}
+        with patch.dict(os.environ,{"OPENAI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(wire).encode())):
+            s,b=self.call("/api/rooms/104/requests",{"message":"Extra request: extra towels, and please skip cleaning today."})
+        self.assertEqual(s,200)
+        self.assertEqual([x["label"] for x in b["tasks"] if x["room"]==104],["extra towels","skip cleaning today"])
+        self.assertEqual(self.status(b,104),"occupied")
+
+    def test_provider_failure_preserves_original(self):
+        with patch.dict(os.environ,{"OPENAI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",side_effect=TimeoutError):
+            s,b=self.call("/api/rooms/104/requests",{"message":"Can someone help with something?"})
+        m=b["messages"][0]
+        self.assertEqual((s,m["status"],m["original"]),(200,"review","Can someone help with something?"))
+        s,b=self.call("/api/requests/"+str(m["id"])+"/review",{"action":"record","note":"Call to clarify."})
+        self.assertEqual((s,b["messages"][0]["status"],b["tasks"][-1]["label"]),(200,"filed","Call to clarify."))
+
+    def test_other_room_not_routed(self):
+        with patch.object(app,"classify") as classifier:
+            _,b=self.call("/api/rooms/104/requests",{"message":"Send extra towels to room 101."})
+        classifier.assert_not_called()
+        self.assertEqual(b["messages"][0]["status"],"review")
+        self.assertIsNone(app.extract({"review":False,"items":[{"kind":"amenity","quote":"ten extra towels"}]},"May I have towels?")[0])
+
+    def test_separate_visitors(self):
+        self.call("/api/rooms/101/checkout",{})
+        self.cookie=""
+        self.assertEqual(self.status(self.call("/api/board")[1],101),"occupied")
+
+    def test_bad_input(self):
+        self.assertEqual(self.call("/api/rooms/999/checkout",{})[0],404)
+        self.assertEqual(self.call("/api/rooms/102/assign",{"cleaner":"Not listed"})[0],422)
+        self.assertEqual(self.call("/api/rooms/101/checkout",{},{"Sec-Fetch-Site":"cross-site"})[0],403)
+
+if __name__=="__main__":
+    unittest.main()

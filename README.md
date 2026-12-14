@@ -1,2 +1,23 @@
-# turnover-housekeeping-butler-ai
-Source for the Turnover housekeeping demo
+# Turnover · Butler AI housekeeping exercise
+
+Ten fictional rooms, a phone-friendly board, a Python API and SQLite. Checkout
+creates one turnover task; assigning a cleaner and marking it done moves the room
+to Ready. Guest messages are always saved before the LLM call. It can only file
+extractive tasks for the selected room. Ambiguity or provider errors go to staff.
+
+Run with `python app.py`, open http://localhost:8000, and run the HTTP tests using
+`python -m unittest discover -s tests -v`. The Docker build runs the same tests.
+The LLM integration accepts a server-only `OPENAI_API_KEY`, optionally
+`OPENAI_MODEL` and `OPENAI_BASE_URL`. Never commit a key. No key means review-only
+mode, not simulated AI output on the live site.
+
+Each visitor gets a separate demo board, without an account. Free Render instances
+can sleep and reset local SQLite data; the app reseeds on the first visit after a
+reset. Use made-up guest details only. Production would use authenticated property
+access and persistent storage. The booking events API accepts the brief's sample
+and ignores duplicates and older event times. Same-time events use first-applied
+order in this demo. Arrival priority uses UTC.
+
+AI assistance: OpenAI's assistant helped implement, test, and document this demo.
+Model calls in tests are stubbed. Verify the public demo and a real provider call
+before claiming either works in the submission.
