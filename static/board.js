@@ -34,7 +34,7 @@ function setFilter(key,id){
 }
 function renderShift(){
   const target=$('#overview');
-  const rooms=board.rooms, todayRooms=rooms.filter(r=>r.arrival===board.today), reviewItems=pending();
+  const rooms=board.rooms, todayRooms=rooms.filter(r=>r.arrival===board.today);
   const order=xs=>[...xs].sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
   const queue=order(rooms.filter(r=>r.status==='dirty'));
   const choice=(key)=>{filter=key;$('#room-search').value='';switchView('rooms');$('#tab-'+key)?.focus({preventScroll:true})};
@@ -42,8 +42,7 @@ function renderShift(){
   for(const [key,label,n,handler] of [
     ['dirty','To clean',queue.length,()=>choice('dirty')],
     ['ready','Ready',rooms.filter(r=>r.status==='ready').length,()=>choice('ready')],
-    ['occupied','Occupied',rooms.filter(r=>r.status==='occupied').length,()=>choice('occupied')],
-    ['review','To review',reviewItems.length,()=>switchView('review')]
+    ['occupied','Occupied',rooms.filter(r=>r.status==='occupied').length,()=>choice('occupied')]
   ]){
     const metric=btn('',handler,'metric '+key);
     metric.append(el('span',null,'status-dot'),el('span',label,'metric-label'),el('strong',n),el('span',null,'room-arrow'));
@@ -51,20 +50,21 @@ function renderShift(){
   }
   const area=el('div',null,'shift-wrap'), panel=el('section',null,'queue');
   const heading=el('div',null,'queue-heading'), intro=el('div');
-  intro.append(el('p','TURNOVERS','eyebrow'),el('h2','Cleaning queue'));
-  heading.append(intro,el('span',queue.length+' waiting','pill'));
+  intro.append(el('h2','Cleaning queue'));
+  heading.append(intro,el('span',queue.length+' waiting','pill queue-count'));
   panel.append(heading);
   const list=el('ol',null,'queue-list');
   for(const r of queue){
     const cleaner=tasks(r.number).find(t=>t.kind==='cleaning')?.assignee;
     const arrival=r.arrival===board.today, li=el('li',null,arrival?'priority-row':null);
     const meta=el('div',null,'queue-room'), title=el('div',null,'queue-title');
-    title.append(el('strong','Room '+r.number));
-    if(arrival)title.append(el('span','Arrival today','tag'));
-    meta.append(title,el('span',r.category+' · '+(cleaner||'Unassigned')));
+    title.append(el('strong',r.category));
+    if(arrival)title.append(el('span','Due today','tag'));
+    meta.append(title,el('span',cleaner||'Unassigned','queue-assignee'));
     const control=btn(cleaner?'Open':'Assign',()=>room(r.number),'queue-action'+(arrival?' queue-priority':''));
     control.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
-    li.append(el('span',r.number,'room-key'),meta,control);list.append(li);
+    const key=el('span',r.number,'room-key');key.setAttribute('aria-label','Room '+r.number);
+    li.append(key,meta,control);list.append(li);
   }
   panel.append(queue.length?list:el('p','All caught up. No rooms are waiting for cleaning.','empty'));
   const extras=el('div',null,'extras'), arrive=el('section',null,'summary'), aHead=el('div',null,'queue-heading');
@@ -75,13 +75,6 @@ function renderShift(){
     action.append(el('strong','Room '+r.number),el('span',status[r.status],'arrival-status '+r.status),el('span',null,'room-arrow'));row.append(action);arrivalList.append(row);
   }
   arrive.append(todayRooms.length?arrivalList:el('p','No arrivals on today’s board.','empty'));
-  const handoff=el('section',null,'summary handoff'), hHead=el('div',null,'queue-heading');
-  hHead.append(el('h2','Guest requests'),el('span',reviewItems.length+' to review','pill'));handoff.append(hHead);
-  const text=reviewItems[0]?.original;
-  if(text){
-    handoff.append(el('p','Room '+reviewItems[0].room,'eyebrow'),el('p',text.slice(0,105)+(text.length>105?'…':''),'request-preview'));
-  }else handoff.append(el('p','No requests need your review.','request-preview'));
-  handoff.append(btn('Open inbox',()=>switchView('review'),'link-button'));
   const team=el('section',null,'summary team'), tHead=el('div',null,'queue-heading'), members=el('ul',null,'team-list');
   tHead.append(el('h2','Cleaner workload'),el('span',board.cleaners.length+' on roster','pill'));
   for(const name of board.cleaners){
@@ -91,7 +84,9 @@ function renderShift(){
     row.append(avatar,el('strong',name),el('span',count+' assigned','team-count'));members.append(row);
   }
   team.append(tHead,members);
-  extras.append(arrive,handoff,team);area.append(panel,extras);target.replaceChildren(glance,area);
+  const queueColumn=el('div',null,'queue-column');
+  const strip=el('section',null,'status-strip');strip.setAttribute('aria-label','Rooms by status');strip.append(glance);
+  queueColumn.append(panel,strip);extras.append(arrive,team);area.append(queueColumn,extras);target.replaceChildren(area);
 }
 function renderTabs(){
   const nav=$('#status-tabs');
@@ -242,6 +237,8 @@ async function share(){
 window.addEventListener('popstate',()=>{const next=new URLSearchParams(location.hash.slice(1)).get('shift');view=activeView();if(next!==shiftKey){shiftKey=next;boardTag=null;load()}else if(board)render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},1000+Math.random()*2500);
+$('#share').hidden=publicBoard;
+$('#practice').hidden=!publicBoard;
 $('#share').onclick=share;
 $('#today').onclick=()=>switchView('today');
 $('#board').onclick=()=>switchView('rooms');
