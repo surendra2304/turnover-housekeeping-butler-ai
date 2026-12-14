@@ -291,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             s=shared["sid"]
         if self.command=="GET" and path=="/api/board":
             with db_open() as db:
-                if not db.execute("SELECT 1 FROM sessions WHERE sid=?",(s,)).fetchone():
+                if not db.execute("SELECT 1 FROM sessions WHERE id=?",(s,)).fetchone():
                     seed(db,s)
                 if not db.in_transaction:
                     db.execute("BEGIN")
