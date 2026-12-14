@@ -53,8 +53,21 @@ function renderShift(){
   intro.append(el('h2','Cleaning queue'));
   heading.append(intro,el('span',queue.length+' waiting','pill queue-count'));
   panel.append(heading);
+  const previousRoom=target.querySelector('.featured-room')?.dataset.room;
+  if(queue.length){
+    const r=queue[0], cleaner=tasks(r.number).find(t=>t.kind==='cleaning')?.assignee;
+    const featured=el('div',null,'featured-room'), index=el('div',null,'featured-index');
+    featured.dataset.room=r.number;
+    if(previousRoom&&previousRoom!==String(r.number))featured.classList.add('feature-changed');
+    index.append(el('span','ROOM'),el('strong',r.number));
+    const detail=el('div',null,'featured-detail');
+    detail.append(el('span',r.arrival===board.today?'Guest arrives today':'Next in queue','featured-note'),el('strong',r.category),el('span',cleaner||'Unassigned','featured-cleaner'));
+    const primary=btn(cleaner?'Open':'Assign',()=>room(r.number),'feature-action');
+    primary.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
+    featured.append(index,detail,primary);panel.append(featured);
+  }
   const list=el('ol',null,'queue-list');
-  for(const r of queue){
+  for(const r of queue.slice(1)){
     const cleaner=tasks(r.number).find(t=>t.kind==='cleaning')?.assignee;
     const arrival=r.arrival===board.today, li=el('li',null,arrival?'priority-row':null);
     const meta=el('div',null,'queue-room'), title=el('div',null,'queue-title');
@@ -66,7 +79,8 @@ function renderShift(){
     const key=el('span',r.number,'room-key');key.setAttribute('aria-label','Room '+r.number);
     li.append(key,meta,control);list.append(li);
   }
-  panel.append(queue.length?list:el('p','All caught up. No rooms are waiting for cleaning.','empty'));
+  if(queue.length>1)panel.append(list);
+  else if(!queue.length)panel.append(el('p','All caught up. No rooms are waiting for cleaning.','empty'));
   const extras=el('div',null,'extras'), arrive=el('section',null,'summary'), aHead=el('div',null,'queue-heading');
   aHead.append(el('h2','Arrivals today'),el('span',todayRooms.length,'pill'));arrive.append(aHead);
   const arrivalList=el('ul',null,'arrival-list');
@@ -185,7 +199,10 @@ async function save(path,body,finish){
 }
 function room(number){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
-  p.append(el('p',[status[r.status],r.category,r.guest,r.arrival===board.today?'Arrives today':null].filter(Boolean).join(' · '),'help'));
+  const brief=el('div',null,'room-brief');
+  brief.append(el('span',status[r.status],'room-state '+r.status));
+  brief.append(el('p',[r.category,r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
+  p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>room(number));
   if(r.status==='occupied')p.append(group(btn('Check guest out',()=>go('checkout'),'primary')));
   if(r.status==='dirty'){

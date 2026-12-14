@@ -247,7 +247,7 @@ def review(db,sid,ident,b):
         raise Problem(422,"Add a staff note or choose Dismiss.")
     db.execute("UPDATE messages SET status=?,reason=NULL WHERE id=?",(status,ident))
 
-ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/board.js":("board.js","text/javascript")}
+ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript")}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,result,kind="application/json"):
