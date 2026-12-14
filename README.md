@@ -7,8 +7,8 @@ extractive tasks for the selected room. Ambiguity or provider errors go to staff
 
 Run with `python app.py`, open http://localhost:8000, and run the HTTP tests using
 `python -m unittest discover -s tests -v`. The Docker build runs the same tests.
-The LLM integration accepts a server-only `OPENAI_API_KEY`, optionally
-`OPENAI_MODEL` and `OPENAI_BASE_URL`. Never commit a key. No key means review-only
+Set the server-only `GEMINI_API_KEY` in Render to enable AI guest requests.
+`GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. The demo calls Google’s Gemini API using its OpenAI-compatible request format. Never commit a key. No key means review-only
 mode, not simulated AI output on the live site.
 
 Each visitor gets a separate demo board, without an account. Free Render instances

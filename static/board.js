@@ -1,6 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q);
-let board=null, view='rooms', busy=false, filter='all', inboxFilter='pending';
+let board=null, view='rooms', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
+function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEventListener('click',fn);return n}
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
@@ -38,8 +39,9 @@ function renderShift(){
     const arrival=r.arrival===board.today;
     const li=el('li'),badge=el('span',r.number,'room-key'),d=el('div',null,'queue-room');
     d.append(el('strong',r.category),el('span',(arrival?'Arrives today · ':'')+(cleaner||'Unassigned'),arrival?'due':''));
-    const action=btn(cleaner?'Open room':'Assign',()=>room(r.number),'queue-action');
+    const action=btn(cleaner?'Open room':'Assign',()=>room(r.number),'queue-action'+(arrival?' queue-priority':''));
     action.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
+    if(arrival)li.classList.add('priority-row');
     li.append(badge,d,action);list.append(li);
   }
   if(queue.length)panel.append(list);
@@ -114,6 +116,7 @@ function render(){
       const ts=tasks(r.number),cl=ts.find(t=>t.kind==='cleaning'),nreviews=pending().filter(m=>m.room===r.number).length;
       const occupant=r.guest||(cl?(cl.assignee||'Unassigned'):(r.status==='occupied'?'Guest checked in':'Available'));
       c.dataset.room=r.number;
+      if(highlighted===r.number)c.classList.add('room-updated');
       const details=el('span',null,'room-detail');details.append(el('span',r.category,'room-type'),el('span',occupant,'room-note'));top.append(el('span',r.number,'room-title'),details,el('span',null,'room-arrow'));
       c.setAttribute('aria-label','Room '+r.number+', '+r.category+', '+status[key]);
       c.append(top);
@@ -125,6 +128,7 @@ function render(){
   }
   if(!matches&&term){const block=el('div',null,'empty');block.append(el('p','No rooms match “'+term+'” in this view.'),btn('Clear search',()=>{$('#room-search').value='';filter='all';render();$('#room-search').focus()}));pane.replaceChildren(block)}
   else pane.replaceChildren(grid);
+  highlighted=null;
 }
 async function load(){
   if(busy)return;busy=true;$('#refresh').disabled=true;$('#content').setAttribute('aria-busy','true');
@@ -137,7 +141,14 @@ async function save(path,body,finish){
   if(busy)return;busy=true;
   const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')];controls.forEach(x=>x.disabled=true);
   notice(p,'Saving…');
-  try{board=await request(path,body);render();if($('#dialog').open)finish();notice($('#dialog').open?$('#drawer'):$('main'),'Saved.')}
+  try{
+    board=await request(path,body);
+    const change=path.match(/^\/api\/rooms\/(\d+)\/(checkout|assign|clean)$/);
+    if(change)highlighted=Number(change[1]);
+    render();if($('#dialog').open)finish();
+    const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:'Saved.';
+    if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
+  }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
   finally{busy=false;controls.forEach(x=>x.disabled=false)}
 }

@@ -77,17 +77,27 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(sum(t["room"]==101 and not t["done"] and t["kind"]=="cleaning" for t in b["tasks"]),1)
         self.assertEqual(self.call("/api/booking-events",{**e,"room":102})[0],409)
 
+    def test_gemini_uses_google_regardless_of_legacy_url(self):
+        wire={"choices":[{"message":{"content":'{"review":false,"items":[{"kind":"amenity","quote":"extra towels"}]}'}}]}
+        with patch.dict(os.environ,{"GEMINI_API_KEY":"gemini-test","OPENAI_API_KEY":"old-test","OPENAI_BASE_URL":"https://invalid.example"},clear=True):
+            with patch.object(app.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(wire).encode())) as send:
+                app.classify("extra towels")
+            req=send.call_args.args[0]
+            self.assertEqual(req.full_url,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+            self.assertEqual(req.get_header("Authorization"),"Bearer gemini-test")
+            self.assertEqual(json.loads(req.data)["model"],"gemini-3.5-flash-lite")
+
     def test_llm_files_grounded_notes(self):
         data={"review":False,"items":[{"kind":"amenity","quote":"extra towels"},{"kind":"preference","quote":"skip cleaning today"}]}
         wire={"choices":[{"message":{"content":json.dumps(data)}}]}
-        with patch.dict(os.environ,{"OPENAI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(wire).encode())):
+        with patch.dict(os.environ,{"GEMINI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(wire).encode())):
             s,b=self.call("/api/rooms/104/requests",{"message":"Extra request: extra towels, and please skip cleaning today."})
         self.assertEqual(s,200)
         self.assertEqual([x["label"] for x in b["tasks"] if x["room"]==104],["extra towels","skip cleaning today"])
         self.assertEqual(self.status(b,104),"occupied")
 
     def test_provider_failure_preserves_original(self):
-        with patch.dict(os.environ,{"OPENAI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",side_effect=TimeoutError):
+        with patch.dict(os.environ,{"GEMINI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",side_effect=TimeoutError):
             s,b=self.call("/api/rooms/104/requests",{"message":"Can someone help with something?"})
         m=b["messages"][0]
         self.assertEqual((s,m["status"],m["original"]),(200,"review","Can someone help with something?"))
