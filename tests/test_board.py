@@ -78,6 +78,17 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(self.status(isolated,101),"occupied")
         self.assertEqual(self.call("/api/board",extra={"X-Turnover-Shift":"0"*40})[0],404)
 
+    def test_public_shift_is_same_for_fresh_visitors(self):
+        public={"X-Turnover-Board":"shared"}
+        _,initial=self.call("/api/board",extra=public)
+        self.assertEqual(len(initial["rooms"]),10)
+        self.assertEqual(self.call("/api/rooms/101/checkout",{},public)[0],200)
+        self.cookie=""
+        _,other=self.call("/api/board",extra=public)
+        self.assertEqual(self.status(other,101),"dirty")
+        _,private=self.call("/api/board")
+        self.assertEqual(self.status(private,101),"occupied")
+
     def test_turnover(self):
         s,b=self.call("/api/rooms/101/checkout",{})
         self.assertEqual((s,self.status(b,101)),(200,"dirty"))

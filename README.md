@@ -24,4 +24,4 @@ before claiming either works in the submission.
 
 ### Two phones on one shift
 
-Choose **Share shift** and open the same link on the other phone. Both devices see the same ten demo rooms and refresh while the tab is open. Anyone with the link can edit that shift. Unrelated visits keep private practice boards. Share links and demo changes use the same ephemeral SQLite storage as the rest of the free demo.
+The normal demo URL opens one shared ten-room board, with automatic updates roughly every 9–12 seconds in open tabs. All visitors can edit the shared sample data. Use `/?practice=1` to experiment privately; the private board can be shared with its own invite link. Share links and demo changes use the same ephemeral SQLite storage as the rest of the free demo.

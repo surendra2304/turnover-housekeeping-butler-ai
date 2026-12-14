@@ -3,6 +3,7 @@ const $=q=>document.querySelector(q);
 let board=null, view='rooms', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
+const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
 let shiftKey=startingHash.get('shift'), versions='', polling=false, boardTag=null;
 function activeView(){return location.hash==='#guest-inbox'||new URLSearchParams(location.hash.slice(1)).get('view')==='inbox'?'review':'rooms'}
 function inviteUrl(token,next='rooms'){const u=new URL(location.href);u.hash=new URLSearchParams({shift:token,view:next==='review'?'inbox':'rooms'}).toString();return u.href}
@@ -11,7 +12,7 @@ function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEve
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
 function field(name,c){const l=el('label',name,'field');l.append(c);return l}
 function select(rows,value){const n=el('select');for(const [key,label] of rows){const o=el('option',label);o.value=key;n.append(o)}if(value!=null)n.value=value;return n}
-async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:{};if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Refresh before retrying.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
+async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:(publicBoard?{'X-Turnover-Board':'shared'}:{});if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Refresh before retrying.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
 function notice(where,text,error){let n=where.querySelector('.notice');if(!n){n=el('p',null,'notice');n.setAttribute('role','status');where.append(n)}n.hidden=!text;n.classList.toggle('error',!!error);n.textContent=text}
 const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
@@ -188,7 +189,7 @@ function review(id){
 }
 view=activeView();
 async function syncShift(){
-  if(!shiftKey||busy||polling||document.hidden)return;
+  if((!publicBoard&&!shiftKey)||busy||polling||document.hidden)return;
   polling=true;const token=shiftKey;
   try{
     const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey){boardTag=null;return}const v=JSON.stringify(data);
@@ -198,11 +199,11 @@ async function syncShift(){
 }
 async function share(){
   if(busy||!board)return;
-  const p=drawer('Share this shift');p.append(el('p','Anyone with this link can update these demo rooms. Share it only with people you want on the same board.','help'));
+  const p=drawer('Share this board');p.append(el('p','Anyone who opens this link can edit the same ten demo rooms. Use made-up guest details only.','help'));
   try{
-    if(!shiftKey){const v=await request('/api/share',{});shiftKey=v.token;history.replaceState(null,'',inviteUrl(shiftKey,view))}
-    if(!$('#dialog').open||!p.contains($('#dialog-title'))||$('#dialog-title').textContent!=='Share this shift')return;
-    const address=el('input');address.readOnly=true;address.value=inviteUrl(shiftKey);
+    if(!publicBoard&&!shiftKey){const v=await request('/api/share',{});shiftKey=v.token;history.replaceState(null,'',inviteUrl(shiftKey,view))}
+    if(!$('#dialog').open||!p.contains($('#dialog-title'))||$('#dialog-title').textContent!=='Share this board')return;
+    const address=el('input');address.readOnly=true;address.value=shiftKey?inviteUrl(shiftKey):new URL('/',location.href).href;
     const copy=btn('Copy link',async()=>{try{await navigator.clipboard.writeText(address.value);notice(p,'Link copied.')}catch{address.focus();address.select();notice(p,'Select and copy the link above.')}},'primary');
     p.append(field('Shared shift link',address),group(copy));
   }catch(e){notice(p,e.message,true)}

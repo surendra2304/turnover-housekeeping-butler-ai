@@ -278,7 +278,8 @@ class Handler(BaseHTTPRequestHandler):
         v=c.get("turnover")
         self.new_sid=not (v and re.fullmatch(r"[a-f0-9]{32}",v.value))
         self.sid=secrets.token_hex(16) if self.new_sid else v.value
-        s=self.sid
+        public=self.headers.get("X-Turnover-Board")=="shared"
+        s="public-demo" if public else self.sid
         token=self.headers.get("X-Turnover-Shift")
         if token is not None:
             if not re.fullmatch(r"[a-f0-9]{40}",token):
@@ -296,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute("BEGIN")
                 revision=db.execute("SELECT revision FROM board_versions WHERE sid=?",(s,)).fetchone()
                 self.board_etag=f'"{today()}-{revision["revision"] if revision else 0}"'
-                if token is not None and self.headers.get("If-None-Match")==self.board_etag:
+                if (public or token is not None) and self.headers.get("If-None-Match")==self.board_etag:
                     return self.reply(304,b"")
                 out=snapshot(db,s)
             return self.reply(200,out)
