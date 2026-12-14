@@ -33,6 +33,7 @@ function setFilter(key,id){
   document.getElementById(id)?.focus();
 }
 function renderShift(){
+  const target=$('#overview');
   const rooms=board.rooms, todayRooms=rooms.filter(r=>r.arrival===board.today), reviewItems=pending();
   const order=xs=>[...xs].sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
   const queue=order(rooms.filter(r=>r.status==='dirty'));
