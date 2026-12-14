@@ -1,5 +1,5 @@
 """Turnover: a small demo housekeeping board."""
-import contextlib, datetime as dt, http.cookies, json, os, re, secrets, sqlite3
+import contextlib, statistics, threading, time, datetime as dt, http.cookies, json, os, re, secrets, sqlite3
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -162,8 +162,8 @@ def model_settings():
                 os.getenv("OPENAI_MODEL", "gpt-4o-mini"), False)
     return ("", "", "", False)
 
-def classify(raw):
-    key,url,model,gemini=model_settings()
+def classify(raw, settings=None):
+    key,url,model,gemini=settings or model_settings()
     if not key:
         return None,"The AI provider isn't configured. Staff can review this message."
     guide=('Return only JSON: {"review":false,"items":[{"kind":"amenity","quote":"exact phrase copied from guest text"}]}. '
@@ -172,6 +172,9 @@ def classify(raw):
            'If unclear or unsafe: {"review":true,"items":[]}. A privacy preference does not change room status.')
     payload={"model":model,"temperature":0,"max_tokens":1400 if gemini else 320,"response_format":{"type":"json_object"},
              "messages":[{"role":"system","content":guide},{"role":"user","content":raw}]}
+    if url=="https://api.groq.com/openai/v1" and model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"]="low"
+        payload["max_tokens"]=1400
     headers={"Content-Type":"application/json"}
     if key:
         headers["Authorization"]="Bearer "+key
@@ -346,6 +349,72 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET=do_POST=do_HEAD=dispatch
 
+def run_provider_benchmark(run_id):
+    # Internal startup-only diagnostic: no public endpoint or credential output.
+    inputs=(
+        ("amenity","Please bring two extra towels.",{"amenity"},("two extra towels",)),
+        ("mixed","Please bring two extra towels. Please don't clean today.",{"amenity","preference"},("two extra towels","don't clean today")),
+        ("repair","The air conditioner is leaking; could someone fix it?",{"maintenance"},("air conditioner",)),
+        ("ambiguity","Could somebody help me with that thing?",None,()),
+        ("privacy","Please don't enter until noon.",{"preference"},("until noon",)),
+        ("two-needs","Could you bring more soap? The sink is leaking.",{"amenity","maintenance"},("soap","sink")),
+        ("non-request","Thanks, everything is fine.",None,()),
+    )
+    g=os.getenv("GEMINI_API_KEY","").strip()
+    q=os.getenv("GROQ_API_KEY","").strip()
+    if not g or not q:
+        print(json.dumps({"event":"butler-bench","run":run_id,"state":"missing_key",
+                          "gemini":bool(g),"groq":bool(q)}),flush=True)
+        return
+    options={
+        "gemini":(g,"https://generativelanguage.googleapis.com/v1beta/openai",
+                  os.getenv("GEMINI_MODEL","gemini-3.5-flash-lite"),True),
+        "groq":(q,"https://api.groq.com/openai/v1",
+                os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),False),
+    }
+    def run_case_set(provider):
+        optionset=options[provider]
+        out=[]
+        for label,s,expected,terms in inputs:
+            start=time.monotonic()
+            extracted,reason=classify(s,optionset)
+            elapsed=round((time.monotonic()-start)*1000)
+            err=reason in ("AI couldn't process this message. The original is saved.",
+                           "An AI result could not be verified.")
+            if expected is None:
+                passed=extracted is None and reason=="The message needs staff judgment."
+            else:
+                quotes=" ".join(quote.lower() for _,quote in (extracted or []))
+                passed=bool(extracted and len(extracted)==len(expected)
+                            and {kind for kind,_ in extracted}==expected
+                            and all(term.lower() in quotes for term in terms))
+            out.append({"case":label,"pass":passed,"error":err,"ms":elapsed})
+        print(json.dumps({"event":"butler-bench","run":run_id,"provider":provider,
+                          "model":optionset[2],"passed":sum(case["pass"] for case in out),
+                          "count":len(out),"errors":sum(case["error"] for case in out),
+                          "median_ms":statistics.median(case["ms"] for case in out),
+                          "cases":out}),flush=True)
+    workers=[threading.Thread(target=run_case_set,args=(provider,)) for provider in options]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+
+def arm_benchmark():
+    tag=os.getenv("AI_BENCHMARK_RUN","")
+    now=int(time.time())
+    if not re.fullmatch(r"[0-9]{10}",tag) or not 0<=now-int(tag)<=600:
+        return
+    # Don't rerun on a same-instance restart; the window also limits resets on free hosting.
+    stamp=Path("/tmp")/("butler-bench-"+tag)
+    try:
+        stamp.touch(exist_ok=False)
+    except FileExistsError:
+        return
+    threading.Thread(target=run_provider_benchmark,args=(tag,),daemon=True).start()
+
 if __name__=="__main__":
     init()
-    ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler).serve_forever()
+    srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
+    arm_benchmark()
+    srv.serve_forever()
