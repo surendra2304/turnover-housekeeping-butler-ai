@@ -2,19 +2,23 @@
 const $=q=>document.querySelector(q);
 let board=null, view='rooms', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
+const startingHash=new URLSearchParams(location.hash.slice(1));
+let shiftKey=startingHash.get('shift'), versions='', polling=false, boardTag=null;
+function activeView(){return location.hash==='#guest-inbox'||new URLSearchParams(location.hash.slice(1)).get('view')==='inbox'?'review':'rooms'}
+function inviteUrl(token,next='rooms'){const u=new URL(location.href);u.hash=new URLSearchParams({shift:token,view:next==='review'?'inbox':'rooms'}).toString();return u.href}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEventListener('click',fn);return n}
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
 function field(name,c){const l=el('label',name,'field');l.append(c);return l}
 function select(rows,value){const n=el('select');for(const [key,label] of rows){const o=el('option',label);o.value=key;n.append(o)}if(value!=null)n.value=value;return n}
-async function request(path,body){let r;try{r=await fetch(path,body==null?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Could not connect. Refresh before retrying.')}let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
+async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:{};if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Refresh before retrying.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
 function notice(where,text,error){let n=where.querySelector('.notice');if(!n){n=el('p',null,'notice');n.setAttribute('role','status');where.append(n)}n.hidden=!text;n.classList.toggle('error',!!error);n.textContent=text}
 const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 function switchView(next){
   view=next;
-  const hash=next==='review'?'#guest-inbox':'#room-board';
+  const hash=shiftKey?new URL(inviteUrl(shiftKey,next)).hash:(next==='review'?'#guest-inbox':'#room-board');
   if(location.hash!==hash)history.pushState(null,'',hash);
   if(board)render();
 }
@@ -132,7 +136,7 @@ function render(){
 }
 async function load(){
   if(busy)return;busy=true;$('#refresh').disabled=true;$('#content').setAttribute('aria-busy','true');
-  try{board=await request('/api/board');notice($('main'),'');render()}
+  try{board=await request('/api/board');versions=JSON.stringify(board);$('#share').disabled=false;notice($('main'),'');render()}
   catch(e){notice($('main'),e.message,true);if(!board)$('#content').replaceChildren(btn('Could not load rooms. Try again',load))}
   finally{busy=false;$('#refresh').disabled=false;$('#content').setAttribute('aria-busy','false')}
 }
@@ -142,7 +146,7 @@ async function save(path,body,finish){
   const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')];controls.forEach(x=>x.disabled=true);
   notice(p,'Saving…');
   try{
-    board=await request(path,body);
+    board=await request(path,body);versions=JSON.stringify(board);boardTag=null;
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish();
@@ -182,8 +186,31 @@ function review(id){
   const go=action=>save('/api/requests/'+id+'/review',{action,note:a.value},()=>room(m.room));
   p.append(el('p',m.original,'request'),el('p',m.reason,'help'),field('Staff note',a),group(btn('Record note',()=>go('record'),'primary'),btn('Dismiss',()=>go('dismiss'))));
 }
-view=location.hash==='#guest-inbox'?'review':'rooms';
-window.addEventListener('popstate',()=>{view=location.hash==='#guest-inbox'?'review':'rooms';if(board)render()});
+view=activeView();
+async function syncShift(){
+  if(!shiftKey||busy||polling||document.hidden)return;
+  polling=true;const token=shiftKey;
+  try{
+    const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey){boardTag=null;return}const v=JSON.stringify(data);
+    if(!busy&&token===shiftKey&&v!==versions){board=data;versions=v;render();if(!$('#dialog').open)toast('Shared shift updated.')}
+  }catch(e){if(!busy&&token===shiftKey)notice($('main'),e.message,true)}
+  finally{polling=false}
+}
+async function share(){
+  if(busy||!board)return;
+  const p=drawer('Share this shift');p.append(el('p','Anyone with this link can update these demo rooms. Share it only with people you want on the same board.','help'));
+  try{
+    if(!shiftKey){const v=await request('/api/share',{});shiftKey=v.token;history.replaceState(null,'',inviteUrl(shiftKey,view))}
+    if(!$('#dialog').open||!p.contains($('#dialog-title'))||$('#dialog-title').textContent!=='Share this shift')return;
+    const address=el('input');address.readOnly=true;address.value=inviteUrl(shiftKey);
+    const copy=btn('Copy link',async()=>{try{await navigator.clipboard.writeText(address.value);notice(p,'Link copied.')}catch{address.focus();address.select();notice(p,'Select and copy the link above.')}},'primary');
+    p.append(field('Shared shift link',address),group(copy));
+  }catch(e){notice(p,e.message,true)}
+}
+window.addEventListener('popstate',()=>{const next=new URLSearchParams(location.hash.slice(1)).get('shift');view=activeView();if(next!==shiftKey){shiftKey=next;boardTag=null;load()}else if(board)render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
+setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},1000+Math.random()*2500);
+$('#share').onclick=share;
 $('#board').onclick=()=>switchView('rooms');
 $('#review').onclick=()=>switchView('review');
 $('#pending-only').onclick=()=>{inboxFilter='pending';if(board)render()};

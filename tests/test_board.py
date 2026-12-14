@@ -42,8 +42,11 @@ class BoardTests(unittest.TestCase):
         res=conn.getresponse()
         if res.getheader("Set-Cookie"):
             self.cookie=res.getheader("Set-Cookie").split(";",1)[0]
+        self.last_etag=res.getheader("ETag")
         raw=res.read()
         conn.close()
+        if res.status==304:
+            return 304,None
         return res.status,json.loads(raw) if res.getheader("Content-Type","").startswith("application/json") else raw
 
     def status(self,b,n):
@@ -55,6 +58,25 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(len(b["rooms"]),10)
         self.assertEqual([r["number"] for r in b["rooms"][:2]],[102,103])
         self.assertIn(b"Housekeeping",self.call("/")[1])
+
+    def test_shared_shift_syncs_without_sharing_session_cookie(self):
+        own_cookie=self.cookie
+        status,invite=self.call("/api/share",{})
+        self.assertEqual(status,200)
+        team={"X-Turnover-Shift":invite["token"]}
+        self.call("/api/board",extra=team)
+        stale=self.last_etag
+        self.assertTrue(stale)
+        self.assertEqual(self.call("/api/board",extra={**team,"If-None-Match":stale})[0],304)
+        self.assertEqual(self.call("/api/rooms/101/checkout",{},team)[0],200)
+        self.assertEqual(self.call("/api/board",extra={**team,"If-None-Match":stale})[0],200)
+        self.cookie=""
+        _,other=self.call("/api/board",extra=team)
+        self.assertNotEqual(self.cookie,own_cookie)
+        self.assertEqual((len(other["rooms"]),self.status(other,101)),(10,"dirty"))
+        _,isolated=self.call("/api/board")
+        self.assertEqual(self.status(isolated,101),"occupied")
+        self.assertEqual(self.call("/api/board",extra={"X-Turnover-Shift":"0"*40})[0],404)
 
     def test_turnover(self):
         s,b=self.call("/api/rooms/101/checkout",{})

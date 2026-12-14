@@ -21,3 +21,7 @@ order in this demo. Arrival priority uses UTC.
 AI assistance: OpenAI's assistant helped implement, test, and document this demo.
 Model calls in tests are stubbed. Verify the public demo and a real provider call
 before claiming either works in the submission.
+
+### Two phones on one shift
+
+Choose **Share shift** and open the same link on the other phone. Both devices see the same ten demo rooms and refresh while the tab is open. Anyone with the link can edit that shift. Unrelated visits keep private practice boards. Share links and demo changes use the same ephemeral SQLite storage as the rest of the free demo.

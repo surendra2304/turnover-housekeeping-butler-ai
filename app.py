@@ -9,6 +9,8 @@ DB = os.getenv("BOARD_DB", str(ROOT / "board.sqlite3"))
 CLEANERS = ("Maya Patel", "Ellis Brown", "Sam Rivera")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS shared_shifts(token TEXT PRIMARY KEY, sid TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS board_versions(sid TEXT PRIMARY KEY, revision INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rooms(sid TEXT, number INTEGER, category TEXT, status TEXT, guest TEXT, arrival TEXT, event_at TEXT, PRIMARY KEY(sid,number));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, sid TEXT, room INTEGER, original TEXT, status TEXT, reason TEXT, claimed INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, sid TEXT, room INTEGER, kind TEXT, label TEXT, assignee TEXT, done INTEGER NOT NULL DEFAULT 0, message_id INTEGER);
@@ -41,6 +43,13 @@ def init():
     with db_open() as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
+        for table in ("rooms","tasks","messages"):
+            for op in ("INSERT","UPDATE"):
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS rev_{table}_{op}
+                    AFTER {op} ON {table} BEGIN
+                    INSERT INTO board_versions VALUES(NEW.sid,1)
+                    ON CONFLICT(sid) DO UPDATE SET revision=revision+1;
+                    END""")
 
 def today():
     return dt.datetime.now(dt.timezone.utc).date().isoformat()
@@ -228,6 +237,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type",kind+"; charset=utf-8")
         self.send_header("Content-Length",str(len(data)))
         self.send_header("Cache-Control","no-store")
+        if getattr(self,"board_etag",None):
+            self.send_header("ETag",self.board_etag)
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
         if getattr(self,"new_sid",False):
@@ -257,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             with db_open() as db:
                 db.execute("SELECT 1 FROM sessions LIMIT 1").fetchone()
             return self.reply(200,{"status":"ok","model_configured":bool(model_settings()[0])})
-        if not (path=="/api/board" or path.startswith("/api/rooms/") or path.startswith("/api/requests/") or path=="/api/booking-events"):
+        if not (path in ("/api/board","/api/share") or path.startswith("/api/rooms/") or path.startswith("/api/requests/") or path=="/api/booking-events"):
             raise Problem(404,"Page not found.")
         c=http.cookies.SimpleCookie()
         try:
@@ -268,9 +279,25 @@ class Handler(BaseHTTPRequestHandler):
         self.new_sid=not (v and re.fullmatch(r"[a-f0-9]{32}",v.value))
         self.sid=secrets.token_hex(16) if self.new_sid else v.value
         s=self.sid
+        token=self.headers.get("X-Turnover-Shift")
+        if token is not None:
+            if not re.fullmatch(r"[a-f0-9]{40}",token):
+                raise Problem(404,"This shared shift link is invalid.")
+            with db_open() as db:
+                shared=db.execute("SELECT sid FROM shared_shifts WHERE token=?",(token,)).fetchone()
+            if not shared:
+                raise Problem(404,"This shared shift link has expired.")
+            s=shared["sid"]
         if self.command=="GET" and path=="/api/board":
             with db_open() as db:
-                seed(db,s)
+                if not db.execute("SELECT 1 FROM sessions WHERE sid=?",(s,)).fetchone():
+                    seed(db,s)
+                if not db.in_transaction:
+                    db.execute("BEGIN")
+                revision=db.execute("SELECT revision FROM board_versions WHERE sid=?",(s,)).fetchone()
+                self.board_etag=f'"{today()}-{revision["revision"] if revision else 0}"'
+                if token is not None and self.headers.get("If-None-Match")==self.board_etag:
+                    return self.reply(304,b"")
                 out=snapshot(db,s)
             return self.reply(200,out)
         if self.command!="POST":
@@ -288,6 +315,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except ValueError:
             raise Problem(400,"Send a JSON object.")
+        if path=="/api/share":
+            with db_open() as db:
+                db.execute("BEGIN IMMEDIATE")
+                seed(db,s)
+                db.execute("INSERT OR IGNORE INTO shared_shifts VALUES(?,?)",(secrets.token_hex(20),s))
+                token=db.execute("SELECT token FROM shared_shifts WHERE sid=?",(s,)).fetchone()["token"]
+            return self.reply(200,{"token":token})
         m=re.fullmatch(r"/api/rooms/(\d{3})/(checkout|assign|clean|requests)",path)
         rid=re.fullmatch(r"/api/requests/(\d+)/review",path)
         if m and m[2]=="requests":

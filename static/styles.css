@@ -60,3 +60,6 @@ dialog[open] .notice{animation:notice-enter 220ms ease-out}
  footer{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 }
 @media(prefers-reduced-motion:reduce){.architecture,.room-updated,dialog[open],dialog[open] .notice,.action-toast.shown{animation:none}.room,.queue-action,.tabs button,.primary{transition:none}.room:hover,.queue-action:hover,.primary:hover,.room:active,.queue-action:active,.primary:active{transform:none}}
+
+.field input{width:100%;min-height:44px;padding:9px;border:1px solid #cfcbbf;border-radius:8px;background:var(--white)}
+@media(max-width:600px){#share{min-height:40px;font-size:12px;padding:4px 8px}.shift-seal{display:none}}
