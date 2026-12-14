@@ -25,3 +25,7 @@ before claiming either works in the submission.
 ### Two phones on one shift
 
 The normal demo URL opens one shared ten-room board, with automatic updates roughly every 9–12 seconds in open tabs. All visitors can edit the shared sample data. Use `/?practice=1` to experiment privately; the private board can be shared with its own invite link. Share links and demo changes use the same ephemeral SQLite storage as the rest of the free demo.
+
+### Design references
+
+This is an independent candidate exercise, not an official Butler AI app. The Today, Rooms and Inbox views are inspired by the action-first [staff mobile app](https://heybutler.io/hotel-mobile-app), [request routing example](https://heybutler.io/blog/guest-request-routing-sla-alerts), and [operations workflow](https://heybutler.io/butler-operations). Turnover uses its own brand, icons, layout and code. Roster workload counts reflect open cleaning tasks, not online presence. Arrivals are based on the demo data, not a connected PMS.

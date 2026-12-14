@@ -1,12 +1,15 @@
 'use strict';
 const $=q=>document.querySelector(q);
-let board=null, view='rooms', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
+let board=null, view='today', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
 const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
 let shiftKey=startingHash.get('shift'), versions='', polling=false, boardTag=null;
-function activeView(){return location.hash==='#guest-inbox'||new URLSearchParams(location.hash.slice(1)).get('view')==='inbox'?'review':'rooms'}
-function inviteUrl(token,next='rooms'){const u=new URL(location.href);u.hash=new URLSearchParams({shift:token,view:next==='review'?'inbox':'rooms'}).toString();return u.href}
+function activeView(){
+  const param=new URLSearchParams(location.hash.slice(1)).get('view');
+  return location.hash==='#guest-inbox'||param==='inbox'?'review':location.hash==='#room-board'||param==='rooms'?'rooms':'today';
+}
+function inviteUrl(token,next='today'){const u=new URL(location.href);u.hash=new URLSearchParams({shift:token,view:next==='review'?'inbox':next}).toString();return u.href}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEventListener('click',fn);return n}
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
@@ -19,9 +22,10 @@ const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 function switchView(next){
   view=next;
-  const hash=shiftKey?new URL(inviteUrl(shiftKey,next)).hash:(next==='review'?'#guest-inbox':'#room-board');
+  const hash=shiftKey?new URL(inviteUrl(shiftKey,next)).hash:({review:'#guest-inbox',rooms:'#room-board',today:'#today'}[next]);
   if(location.hash!==hash)history.pushState(null,'',hash);
   if(board)render();
+  window.scrollTo({top:0,behavior:'instant'});
 }
 function setFilter(key,id){
   filter=key;
@@ -29,42 +33,64 @@ function setFilter(key,id){
   document.getElementById(id)?.focus();
 }
 function renderShift(){
-  const target=$('#overview'), rooms=board.rooms;
-  const dirty=rooms.filter(r=>r.status==='dirty');
-  const queue=[...dirty].sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
-  const wrap=el('div',null,'shift-wrap');
-  const panel=el('section',null,'queue'),heading=el('div',null,'queue-heading'),intro=el('div');
-  intro.append(el('p','SHIFT PRIORITIES','eyebrow'),el('h2','Cleaning queue'));
+  const rooms=board.rooms, todayRooms=rooms.filter(r=>r.arrival===board.today), reviewItems=pending();
+  const order=xs=>[...xs].sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
+  const queue=order(rooms.filter(r=>r.status==='dirty'));
+  const choice=(key)=>{filter=key;$('#room-search').value='';switchView('rooms');$('#tab-'+key)?.focus({preventScroll:true})};
+  const glance=el('div',null,'glance');
+  for(const [key,label,n,handler] of [
+    ['dirty','To clean',queue.length,()=>choice('dirty')],
+    ['ready','Ready',rooms.filter(r=>r.status==='ready').length,()=>choice('ready')],
+    ['occupied','Occupied',rooms.filter(r=>r.status==='occupied').length,()=>choice('occupied')],
+    ['review','To review',reviewItems.length,()=>switchView('review')]
+  ]){
+    const metric=btn('',handler,'metric '+key);
+    metric.append(el('span',null,'status-dot'),el('span',label,'metric-label'),el('strong',n),el('span',null,'room-arrow'));
+    glance.append(metric);
+  }
+  const area=el('div',null,'shift-wrap'), panel=el('section',null,'queue');
+  const heading=el('div',null,'queue-heading'), intro=el('div');
+  intro.append(el('p','TURNOVERS','eyebrow'),el('h2','Cleaning queue'));
   heading.append(intro,el('span',queue.length+' waiting','pill'));
   panel.append(heading);
-  if(!queue.length)panel.append(el('p','All caught up. No rooms are waiting for cleaning.','empty'));
   const list=el('ol',null,'queue-list');
-  for(const r of queue.slice(0,3)){
+  for(const r of queue){
     const cleaner=tasks(r.number).find(t=>t.kind==='cleaning')?.assignee;
-    const arrival=r.arrival===board.today;
-    const li=el('li'),badge=el('span',r.number,'room-key'),d=el('div',null,'queue-room');
-    d.append(el('strong',r.category),el('span',(arrival?'Arrives today · ':'')+(cleaner||'Unassigned'),arrival?'due':''));
-    const action=btn(cleaner?'Open room':'Assign',()=>room(r.number),'queue-action'+(arrival?' queue-priority':''));
-    action.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
-    if(arrival)li.classList.add('priority-row');
-    li.append(badge,d,action);list.append(li);
+    const arrival=r.arrival===board.today, li=el('li',null,arrival?'priority-row':null);
+    const meta=el('div',null,'queue-room'), title=el('div',null,'queue-title');
+    title.append(el('strong','Room '+r.number));
+    if(arrival)title.append(el('span','Arrival today','tag'));
+    meta.append(title,el('span',r.category+' · '+(cleaner||'Unassigned')));
+    const control=btn(cleaner?'Open':'Assign',()=>room(r.number),'queue-action'+(arrival?' queue-priority':''));
+    control.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
+    li.append(el('span',r.number,'room-key'),meta,control);list.append(li);
   }
-  if(queue.length)panel.append(list);
-  if(queue.length>3)panel.append(btn('Show all '+queue.length+' rooms to clean',()=>{filter='dirty';render();$('#board-tools').scrollIntoView({block:'start'});$('#tab-dirty').focus({preventScroll:true})},'link-button'));
-  const summary=el('section',null,'summary'),shead=el('div',null,'summary-head');
-  shead.append(el('p','PROPERTY AT A GLANCE','eyebrow'),el('h2','Room status'));summary.append(shead);
-  const chart=el('div',null,'chart');chart.setAttribute('aria-hidden','true');
-  const stats=el('div',null,'stat-grid');
-  for(const [key,label] of [['dirty','Needs cleaning'],['ready','Ready'],['occupied','Occupied']]){
-    const n=rooms.filter(r=>r.status===key).length;
-    const seg=el('span',null,key);seg.style.flexGrow=n;if(n)chart.append(seg);
-    const s=btn('',()=>setFilter(filter===key?'all':key,'stat-'+key),'stat '+key);
-    s.id='stat-'+key;s.setAttribute('aria-pressed',String(filter===key));
-    s.append(el('span',null,'status-dot'),el('span',label),el('strong',n));stats.append(s);
+  panel.append(queue.length?list:el('p','All caught up. No rooms are waiting for cleaning.','empty'));
+  const extras=el('div',null,'extras'), arrive=el('section',null,'summary'), aHead=el('div',null,'queue-heading');
+  aHead.append(el('h2','Arrivals today'),el('span',todayRooms.length,'pill'));arrive.append(aHead);
+  const arrivalList=el('ul',null,'arrival-list');
+  for(const r of order(todayRooms)){
+    const row=el('li'), action=btn('',()=>room(r.number),'arrival-action');
+    action.append(el('strong','Room '+r.number),el('span',status[r.status],'arrival-status '+r.status),el('span',null,'room-arrow'));row.append(action);arrivalList.append(row);
   }
-  const arrival=rooms.filter(r=>r.arrival===board.today);
-  const turn=el('div',null,'arrival-row');turn.append(el('span','Arrivals today'),el('strong',arrival.length+' expected'));
-  summary.append(chart,stats,turn);wrap.append(panel,summary);target.replaceChildren(wrap);
+  arrive.append(todayRooms.length?arrivalList:el('p','No arrivals on today’s board.','empty'));
+  const handoff=el('section',null,'summary handoff'), hHead=el('div',null,'queue-heading');
+  hHead.append(el('h2','Guest requests'),el('span',reviewItems.length+' to review','pill'));handoff.append(hHead);
+  const text=reviewItems[0]?.original;
+  if(text){
+    handoff.append(el('p','Room '+reviewItems[0].room,'eyebrow'),el('p',text.slice(0,105)+(text.length>105?'…':''),'request-preview'));
+  }else handoff.append(el('p','No requests need your review.','request-preview'));
+  handoff.append(btn('Open inbox',()=>switchView('review'),'link-button'));
+  const team=el('section',null,'summary team'), tHead=el('div',null,'queue-heading'), members=el('ul',null,'team-list');
+  tHead.append(el('h2','Cleaner workload'),el('span',board.cleaners.length+' on roster','pill'));
+  for(const name of board.cleaners){
+    const row=el('li'), count=board.tasks.filter(t=>t.kind==='cleaning'&&!t.done&&t.assignee===name).length;
+    const initials=name.split(' ').map(word=>word[0]).slice(0,2).join('');
+    const avatar=el('span',initials,'team-avatar');avatar.setAttribute('aria-hidden','true');
+    row.append(avatar,el('strong',name),el('span',count+' assigned','team-count'));members.append(row);
+  }
+  team.append(tHead,members);
+  extras.append(arrive,handoff,team);area.append(panel,extras);target.replaceChildren(glance,area);
 }
 function renderTabs(){
   const nav=$('#status-tabs');
@@ -76,13 +102,16 @@ function renderTabs(){
   }
 }
 function render(){
-  const pane=$('#content'), listView=view==='review';
+  const pane=$('#content'), listView=view==='review', todayView=view==='today';
+  const unread=pending().length;$('#count').hidden=!unread;
+  $('#today').setAttribute('aria-pressed',String(todayView));
   $('#count').textContent=pending().length;
-  $('#board').setAttribute('aria-pressed',String(!listView));
+  $('#board').setAttribute('aria-pressed',String(view==='rooms'));
   $('#review').setAttribute('aria-pressed',String(listView));
-  $('#shift').hidden=listView;
-  $('#crumb').textContent=listView?'Guest inbox':'Room board';
-  $('#board-tools').hidden=listView;
+  $('#shift').hidden=!todayView;
+  pane.hidden=todayView;
+  $('#crumb').textContent=listView?'Guest inbox':todayView?'Today':'Rooms';
+  $('#board-tools').hidden=view!=='rooms';
   $('#inbox-tools').hidden=!listView;
   if(board.today){
     $('#shift-date').dateTime=board.today;
@@ -104,7 +133,8 @@ function render(){
     }
     pane.replaceChildren(list);return;
   }
-  renderShift();renderTabs();
+  if(todayView){renderShift();return}
+  renderTabs();
   $('#board-tools h2').textContent=filter==='all'?'All rooms':status[filter];
   const term=$('#room-search').value.trim().toLowerCase();
   const grid=el('div',null,'grid'+(filter==='all'?'':' filtered'));
@@ -137,7 +167,7 @@ function render(){
 }
 async function load(){
   if(busy)return;busy=true;$('#refresh').disabled=true;$('#content').setAttribute('aria-busy','true');
-  try{board=await request('/api/board');versions=JSON.stringify(board);$('#share').disabled=false;notice($('main'),'');render()}
+  try{board=await request('/api/board');versions=JSON.stringify(board);$('#share').disabled=false;$('#guest').disabled=false;notice($('main'),'');render()}
   catch(e){notice($('main'),e.message,true);if(!board)$('#content').replaceChildren(btn('Could not load rooms. Try again',load))}
   finally{busy=false;$('#refresh').disabled=false;$('#content').setAttribute('aria-busy','false')}
 }
@@ -212,6 +242,7 @@ window.addEventListener('popstate',()=>{const next=new URLSearchParams(location.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},1000+Math.random()*2500);
 $('#share').onclick=share;
+$('#today').onclick=()=>switchView('today');
 $('#board').onclick=()=>switchView('rooms');
 $('#review').onclick=()=>switchView('review');
 $('#pending-only').onclick=()=>{inboxFilter='pending';if(board)render()};
