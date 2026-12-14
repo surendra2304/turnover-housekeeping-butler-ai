@@ -1,7 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f5ee"><title>Turnover · Housekeeping</title><link rel="stylesheet" href="/styles.css"><script src="/board.js" defer></script></head><body>
-<header><div class="bar"><strong><i>T</i>Turnover</strong><small>THE LINDEN HOUSE</small></div></header>
-<main><div class="intro"><div><small>FRONT DESK / HOUSEKEEPING</small><h1>Housekeeping</h1><p>See what’s ready, what needs a clean, and what guests have asked for.</p></div><button id="guest" class="primary">＋ Guest request</button></div>
-<nav aria-label="Workspace views"><div><button id="board" aria-pressed="true">Room board</button> <button id="review" aria-pressed="false">Needs review <b id="count">0</b></button></div><button id="refresh">↻ Refresh</button></nav>
-<p id="notice" class="notice" hidden role="status"></p><section id="content" aria-label="Housekeeping board" aria-busy="true"><p class="empty">Loading rooms…</p></section>
-<footer>DEMO HOTEL <span>Use made-up guest details only.</span></footer></main>
-<dialog id="dialog" aria-labelledby="dialog-title"><div id="drawer"></div></dialog><noscript>Enable JavaScript to use the room board.</noscript></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ed"><meta name="description" content="Turnover is a live housekeeping dashboard for a fictional hotel."><title>Turnover · Housekeeping</title><link rel="stylesheet" href="/styles.css"><script src="/board.js" defer></script></head><body>
+<header><div class="bar"><strong><i aria-hidden="true">T</i>Turnover</strong><div class="hotel"><span aria-hidden="true">✦</span><small>THE LINDEN HOUSE <span>·</span> DEMO PROPERTY</small></div></div></header>
+<main><div class="intro"><div><small class="kicker"><span aria-hidden="true"></span> ROOMS OPERATIONS <span class="slash">/</span> <time id="shift-date"></time></small><h1>Housekeeping</h1><p>From checkout to the next welcome.</p></div><button id="guest" class="primary"><span aria-hidden="true">＋</span> Guest request</button></div>
+<nav aria-label="Workspace views"><div class="navigation"><button id="board" aria-pressed="true">Room board</button><button id="review" aria-pressed="false">Guest inbox <b id="count" aria-label="Messages to review">0</b></button></div><button id="refresh"><span aria-hidden="true">↻</span> Refresh</button></nav>
+<p id="notice" class="notice" hidden role="status"></p>
+<section id="shift" aria-label="Shift overview" hidden></section>
+<section id="board-tools" aria-label="Find a room" hidden><div><small>ROOM DIRECTORY</small><h2>All rooms</h2></div><label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Search room, guest or cleaner</span><input type="search" id="room-search" placeholder="Search room, guest or cleaner" autocomplete="off"></label></section>
+<section id="inbox-tools" aria-label="Filter guest inbox" hidden><div><small>GUEST MESSAGES</small><h2>Guest inbox</h2></div><div class="inbox-switch"><button id="pending-only" aria-pressed="true">Needs review</button><button id="all-messages" aria-pressed="false">All messages</button></div></section>
+<section id="content" aria-label="Housekeeping workspace" aria-busy="true"><p class="empty">Loading rooms…</p></section>
+<footer><strong>TURNOVER</strong><span>Fictional hotel · Use made-up guest details only.</span></footer></main>
+<dialog id="dialog" aria-labelledby="dialog-title"><div id="drawer"></div></dialog><noscript>Enable JavaScript to use the housekeeping board.</noscript></body></html>
