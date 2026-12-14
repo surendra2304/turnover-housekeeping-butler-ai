@@ -17,34 +17,56 @@ function switchView(next){
   if(location.hash!==hash)history.pushState(null,'',hash);
   if(board)render();
 }
+function setFilter(key,id){
+  filter=key;
+  render();
+  document.getElementById(id)?.focus();
+}
 function renderShift(){
-  const shift=$('#shift'), rooms=board.rooms;
-  const daily=rooms.filter(r=>r.arrival===board.today), dirty=daily.filter(r=>r.status==='dirty');
-  const lead=dirty[0]||rooms.find(r=>r.status==='dirty');
-  const wrap=el('div',null,'shift-wrap'), card=el('div',null,'shift-spotlight');
-  const copy=el('div',null,'shift-copy');
-  copy.append(el('small','SHIFT PRIORITY'),el('h2',lead?'Room '+lead.number:'You’re caught up'));
-  if(lead){
-    const clean=tasks(lead.number).find(t=>t.kind==='cleaning');
-    const reason=lead.arrival===board.today?'Guest arrives today': 'Next room awaiting a turnover clean';
-    copy.append(el('p',reason+' · '+(clean?.assignee?clean.assignee+' assigned':'No cleaner assigned')));
-    card.append(copy,btn(clean?.assignee?'Open room ↗':'Assign cleaner ↗',()=>room(lead.number),'priority-button'));
-  }else{
-    copy.append(el('p','There are no rooms waiting for a turnover clean.'));
-    card.append(copy);
+  const target=$('#overview'), rooms=board.rooms;
+  const dirty=rooms.filter(r=>r.status==='dirty');
+  const queue=[...dirty].sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
+  const wrap=el('div',null,'shift-wrap');
+  const panel=el('section',null,'queue'),heading=el('div',null,'queue-heading'),intro=el('div');
+  intro.append(el('p','SHIFT PRIORITIES','eyebrow'),el('h2','Cleaning queue'));
+  heading.append(intro,el('span',queue.length+' waiting','pill'));
+  panel.append(heading);
+  if(!queue.length)panel.append(el('p','All caught up. No rooms are waiting for cleaning.','empty'));
+  const list=el('ol',null,'queue-list');
+  for(const r of queue.slice(0,3)){
+    const cleaner=tasks(r.number).find(t=>t.kind==='cleaning')?.assignee;
+    const arrival=r.arrival===board.today;
+    const li=el('li'),badge=el('span',r.number,'room-key'),d=el('div',null,'queue-room');
+    d.append(el('strong',r.category),el('span',(arrival?'Arrives today · ':'')+(cleaner||'Unassigned'),arrival?'due':''));
+    const action=btn(cleaner?'Open room':'Assign',()=>room(r.number),'queue-action');
+    action.setAttribute('aria-label',(cleaner?'Open room ':'Assign cleaner for room ')+r.number);
+    li.append(badge,d,action);list.append(li);
   }
-  const glance=el('div',null,'stat-grid');
-  for(const [key,label] of [['dirty','To clean'],['ready','Ready'],['occupied','Occupied']]){
+  if(queue.length)panel.append(list);
+  if(queue.length>3)panel.append(btn('Show all '+queue.length+' rooms to clean',()=>{filter='dirty';render();$('#board-tools').scrollIntoView({block:'start'});$('#tab-dirty').focus({preventScroll:true})},'link-button'));
+  const summary=el('section',null,'summary'),shead=el('div',null,'summary-head');
+  shead.append(el('p','PROPERTY AT A GLANCE','eyebrow'),el('h2','Room status'));summary.append(shead);
+  const chart=el('div',null,'chart');chart.setAttribute('aria-hidden','true');
+  const stats=el('div',null,'stat-grid');
+  for(const [key,label] of [['dirty','Needs cleaning'],['ready','Ready'],['occupied','Occupied']]){
     const n=rooms.filter(r=>r.status===key).length;
-    const stat=btn('',()=>{filter=filter===key?'all':key;render();$('#stat-'+key)?.focus()},'stat '+key);
-    stat.id='stat-'+key;
-    stat.setAttribute('aria-pressed',String(filter===key));
-    stat.append(el('strong',n),el('span',label));glance.append(stat);
+    const seg=el('span',null,key);seg.style.flexGrow=n;if(n)chart.append(seg);
+    const s=btn('',()=>setFilter(filter===key?'all':key,'stat-'+key),'stat '+key);
+    s.id='stat-'+key;s.setAttribute('aria-pressed',String(filter===key));
+    s.append(el('span',null,'status-dot'),el('span',label),el('strong',n));stats.append(s);
   }
-  const arrival=el('div',null,'stat arrival');
-  arrival.append(el('strong',daily.length),el('span','Arrivals today'));
-  glance.append(arrival);
-  wrap.append(card,glance);shift.replaceChildren(wrap);
+  const arrival=rooms.filter(r=>r.arrival===board.today);
+  const turn=el('div',null,'arrival-row');turn.append(el('span','Arrivals today'),el('strong',arrival.length+' expected'));
+  summary.append(chart,stats,turn);wrap.append(panel,summary);target.replaceChildren(wrap);
+}
+function renderTabs(){
+  const nav=$('#status-tabs');
+  nav.replaceChildren();
+  for(const [key,label] of [['all','All'],['dirty','To clean'],['ready','Ready'],['occupied','Occupied']]){
+    const n=key==='all'?board.rooms.length:board.rooms.filter(r=>r.status===key).length;
+    const b=btn(label,()=>setFilter(key,'tab-'+key));b.id='tab-'+key;
+    b.append(el('span',n));b.setAttribute('aria-pressed',String(filter===key));nav.append(b);
+  }
 }
 function render(){
   const pane=$('#content'), listView=view==='review';
@@ -52,6 +74,7 @@ function render(){
   $('#board').setAttribute('aria-pressed',String(!listView));
   $('#review').setAttribute('aria-pressed',String(listView));
   $('#shift').hidden=listView;
+  $('#crumb').textContent=listView?'Guest inbox':'Room board';
   $('#board-tools').hidden=listView;
   $('#inbox-tools').hidden=!listView;
   if(board.today){
@@ -69,12 +92,12 @@ function render(){
       header.append(el('h3','Room '+m.room),el('span',labels[m.status]||m.status,m.status==='review'?'tag':'pill'));
       card.append(header,el('p',m.original));
       if(m.reason)card.append(el('p',m.reason,'help'));
-      card.append(m.status==='review'?btn('Review request ↗',()=>review(m.id),'inbox-action'):btn('Open room ↗',()=>room(m.room),'inbox-action'));
+      card.append(m.status==='review'?btn('Review request',()=>review(m.id),'inbox-action'):btn('Open room',()=>room(m.room),'inbox-action'));
       list.append(card);
     }
     pane.replaceChildren(list);return;
   }
-  renderShift();
+  renderShift();renderTabs();
   $('#board-tools h2').textContent=filter==='all'?'All rooms':status[filter];
   const term=$('#room-search').value.trim().toLowerCase();
   const grid=el('div',null,'grid'+(filter==='all'?'':' filtered'));
@@ -84,16 +107,17 @@ function render(){
     const lane=el('section',null,'lane '+key),top=el('div',null,'lane-head');
     const rows=board.rooms.filter(r=>r.status===key&&(!term||[r.number,r.category,r.guest,...tasks(r.number).map(t=>t.assignee)].filter(Boolean).join(' ').toLowerCase().includes(term)));
     matches+=rows.length;
-    top.append(el('h2',status[key]),el('span',rows.length,'pill'));lane.append(top);
+    top.append(el('span',null,'status-dot'),el('h3',status[key]),el('span',rows.length,'pill'));lane.append(top);
     if(!rows.length)lane.append(el('p',term?'No matching rooms.':'No rooms in this status.','empty'));
     for(const r of rows){
-      const c=btn('',()=>room(r.number),'room'),top=el('span',null,'room-line'), row=el('span',null,'room-line room-footer');
+      const c=btn('',()=>room(r.number),'room'),top=el('span',null,'room-line');
       const ts=tasks(r.number),cl=ts.find(t=>t.kind==='cleaning'),nreviews=pending().filter(m=>m.room===r.number).length;
       const occupant=r.guest||(cl?(cl.assignee||'Unassigned'):(r.status==='occupied'?'Guest checked in':'Available'));
       c.dataset.room=r.number;
-      top.append(el('span',r.number,'room-title'),r.arrival===board.today?el('span','Arrives today','tag'):el('span',r.category,'room-type'));
-      row.append(el('span',occupant,'room-note'),el('span','↗','room-arrow'));
-      c.append(top,row);
+      const details=el('span',null,'room-detail');details.append(el('span',r.category,'room-type'),el('span',occupant,'room-note'));top.append(el('span',r.number,'room-title'),details,el('span',null,'room-arrow'));
+      c.setAttribute('aria-label','Room '+r.number+', '+r.category+', '+status[key]);
+      c.append(top);
+      if(r.arrival===board.today)c.append(el('span','Arrives today','tag'));
       if(nreviews||ts.some(t=>t.kind!=='cleaning'))c.append(el('span',nreviews?nreviews+' to review':'Guest notes','room-badge'));
       lane.append(c);
     }
@@ -131,7 +155,7 @@ function room(number){
   if(ns.length){const list=el('ul',null,'notes');for(const n of ns){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}p.append(list)}
   else p.append(el('p','No guest requests yet.','help'));
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
-  p.append(group(btn('＋ Guest request',()=>guest(number))));
+  p.append(group(btn('+ Guest request',()=>guest(number))));
 }
 function guest(number){
   if(!board)return;

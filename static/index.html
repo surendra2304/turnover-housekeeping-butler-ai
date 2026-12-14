@@ -1,11 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f3ed"><meta name="description" content="Turnover is a live housekeeping dashboard for a fictional hotel."><title>Turnover · Housekeeping</title><link rel="stylesheet" href="/styles.css"><script src="/board.js" defer></script></head><body>
-<header><div class="bar"><strong><i aria-hidden="true">T</i>Turnover</strong><div class="hotel"><span aria-hidden="true">✦</span><small>THE LINDEN HOUSE <span>·</span> DEMO PROPERTY</small></div></div></header>
-<main><div class="intro"><div><small class="kicker"><span aria-hidden="true"></span> ROOMS OPERATIONS <span class="slash">/</span> <time id="shift-date"></time></small><h1>Housekeeping</h1><p>From checkout to the next welcome.</p></div><button id="guest" class="primary"><span aria-hidden="true">＋</span> Guest request</button></div>
-<nav aria-label="Workspace views"><div class="navigation"><button id="board" aria-pressed="true">Room board</button><button id="review" aria-pressed="false">Guest inbox <b id="count" aria-label="Messages to review">0</b></button></div><button id="refresh"><span aria-hidden="true">↻</span> Refresh</button></nav>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#18291f"><meta name="description" content="Turnover housekeeping for The Linden House, a fictional hotel."><title>Turnover · The Linden House</title><link rel="stylesheet" href="/styles.css?v=linden3"><script src="/board.js?v=linden3" defer></script></head>
+<body>
+<a class="skip" href="#workspace">Skip to workspace</a>
+<aside class="rail" aria-label="Hotel workspace">
+  <div class="brand"><span class="crest" aria-hidden="true">L</span><div><strong>The Linden House</strong><small>HOTEL OPERATIONS</small></div></div>
+  <nav aria-label="Workspace views"><small>WORKSPACE</small><button id="board" aria-pressed="true"><span class="nav-icon rooms-icon" aria-hidden="true"></span>Room board</button><button id="review" aria-pressed="false"><span class="nav-icon inbox-icon" aria-hidden="true"></span>Guest inbox <b id="count" aria-label="Messages to review">0</b></button></nav>
+  <div class="rail-footer"><span class="demo-dot"></span><div>Demo property<small>Sample rooms and guests</small></div></div>
+</aside>
+<div class="shell"><header class="toolbar"><p><strong>Turnover</strong><span>/</span> <span id="crumb">Room board</span></p><div><button id="refresh" aria-label="Refresh board" title="Refresh board">↻</button><button id="guest" class="primary">+ Guest request</button></div></header>
+<main id="workspace" tabindex="-1">
 <p id="notice" class="notice" hidden role="status"></p>
-<section id="shift" aria-label="Shift overview" hidden></section>
-<section id="board-tools" aria-label="Find a room" hidden><div><small>ROOM DIRECTORY</small><h2>All rooms</h2></div><label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Search room, guest or cleaner</span><input type="search" id="room-search" placeholder="Search room, guest or cleaner" autocomplete="off"></label></section>
-<section id="inbox-tools" aria-label="Filter guest inbox" hidden><div><small>GUEST MESSAGES</small><h2>Guest inbox</h2></div><div class="inbox-switch"><button id="pending-only" aria-pressed="true">Needs review</button><button id="all-messages" aria-pressed="false">All messages</button></div></section>
+<section id="shift" aria-labelledby="hero-title" hidden>
+  <div class="hero"><div class="hero-copy"><p class="eyebrow">HOUSEKEEPING <span></span> <time id="shift-date"></time></p><h1 id="hero-title">The daily room brief</h1><p>See what’s ready, who’s on it, and what needs attention next.</p></div>
+  <svg class="architecture" viewBox="0 0 430 220" fill="none" aria-hidden="true"><defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(35)"><path d="M0 0V8" stroke="#beaa6b" stroke-opacity=".14"/></pattern></defs><path d="M10 204h410M35 193h360M58 179h313M75 178V80l134-62 144 62v98M85 78h258M103 88v90m232-90v90M113 175V94h212v81M120 98h198M171 175v-53c0-64 96-64 96 0v53m-81 0v-50c0-47 66-47 66 0v50M138 119h19v45h-19zM282 119h19v45h-19zM202 176v-49c0-26 34-26 34 0v49M110 85l99-54 108 54M75 80l134-62 144 62m-144-62v18M15 204l30-20 29-8 37 2m310 26l-30-20-29-8-37 2" stroke="#bfa76d" stroke-opacity=".65"/><path d="M85 78l124-56 132 56zM113 175V94h212v81h-58v-53c0-64-96-64-96 0v53z" fill="url(#hatch)"/><circle cx="219" cy="64" r="7" stroke="#bfa76d" stroke-opacity=".65"/></svg></div>
+  <div id="overview"></div>
+</section>
+<section id="board-tools" aria-label="Find a room" hidden>
+  <div class="section-header"><div><p class="eyebrow">ROOM DIRECTORY</p><h2>All rooms</h2></div><label class="search"><span aria-hidden="true" class="search-icon"></span><span class="sr-only">Search room, guest or cleaner</span><input type="search" id="room-search" placeholder="Search rooms" autocomplete="off"></label></div>
+  <div id="status-tabs" class="tabs" aria-label="Room status filters"></div>
+</section>
+<section id="inbox-tools" aria-label="Filter guest inbox" hidden><div><p class="eyebrow">GUEST SERVICES</p><h1>Guest inbox</h1></div><div class="tabs"><button id="pending-only" aria-pressed="true">Needs review</button><button id="all-messages" aria-pressed="false">All messages</button></div></section>
 <section id="content" aria-label="Housekeeping workspace" aria-busy="true"><p class="empty">Loading rooms…</p></section>
-<footer><strong>TURNOVER</strong><span>Fictional hotel · Use made-up guest details only.</span></footer></main>
+<footer>TURNOVER <span>Fictional hotel · Use made-up guest details only.</span></footer></main></div>
 <dialog id="dialog" aria-labelledby="dialog-title"><div id="drawer"></div></dialog><noscript>Enable JavaScript to use the housekeeping board.</noscript></body></html>
