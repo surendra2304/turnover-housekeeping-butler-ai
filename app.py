@@ -1,6 +1,6 @@
 """Turnover: a small demo housekeeping board."""
 import contextlib, statistics, threading, time, datetime as dt, http.cookies, json, os, re, secrets, sqlite3
-import urllib.request
+import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -162,7 +162,7 @@ def model_settings():
                 os.getenv("OPENAI_MODEL", "gpt-4o-mini"), False)
     return ("", "", "", False)
 
-def classify(raw, settings=None):
+def classify(raw, settings=None, diagnostics=None):
     key,url,model,gemini=settings or model_settings()
     if not key:
         return None,"The AI provider isn't configured. Staff can review this message."
@@ -174,7 +174,8 @@ def classify(raw, settings=None):
              "messages":[{"role":"system","content":guide},{"role":"user","content":raw}]}
     if url=="https://api.groq.com/openai/v1" and model.startswith("openai/gpt-oss"):
         payload["reasoning_effort"]="low"
-        payload["max_tokens"]=1400
+        payload.pop("max_tokens",None)
+        payload["max_completion_tokens"]=1400
     headers={"Content-Type":"application/json"}
     if key:
         headers["Authorization"]="Bearer "+key
@@ -182,8 +183,23 @@ def classify(raw, settings=None):
         req=urllib.request.Request(url+"/chat/completions",json.dumps(payload).encode(),headers)
         with urllib.request.urlopen(req,timeout=9) as response:
             result=json.loads(response.read(60000))
-        return extract(json.loads(result["choices"][0]["message"]["content"]),raw)
-    except (OSError,ValueError,TypeError,KeyError,IndexError):
+        answer,reason=extract(json.loads(result["choices"][0]["message"]["content"]),raw)
+        if diagnostics is not None and reason:
+            diagnostics["result"]=("review" if reason=="The message needs staff judgment." else "invalid_extraction")
+        return answer,reason
+    except urllib.error.HTTPError as e:
+        if diagnostics is not None:
+            diagnostics["http"]=e.code
+            try:
+                raw_code=json.loads(e.read(2048)).get("error",{}).get("code")
+                if raw_code in ("invalid_api_key","model_not_found","rate_limit_exceeded","insufficient_quota","json_validate_failed","unsupported_value","model_permission_denied","organization_restricted"):
+                    diagnostics["code"]=raw_code
+            except (OSError,ValueError,AttributeError):
+                pass
+        return None,"AI couldn't process this message. The original is saved."
+    except (OSError,ValueError,TypeError,KeyError,IndexError) as e:
+        if diagnostics is not None:
+            diagnostics["error_type"]=type(e).__name__
         return None,"AI couldn't process this message. The original is saved."
 
 def guest_request(sid,num,b):
@@ -377,7 +393,8 @@ def run_provider_benchmark(run_id):
         out=[]
         for label,s,expected,terms in inputs:
             start=time.monotonic()
-            extracted,reason=classify(s,optionset)
+            diagnostics={}
+            extracted,reason=classify(s,optionset,diagnostics)
             elapsed=round((time.monotonic()-start)*1000)
             err=reason in ("AI couldn't process this message. The original is saved.",
                            "An AI result could not be verified.")
@@ -388,7 +405,7 @@ def run_provider_benchmark(run_id):
                 passed=bool(extracted and len(extracted)==len(expected)
                             and {kind for kind,_ in extracted}==expected
                             and all(term.lower() in quotes for term in terms))
-            out.append({"case":label,"pass":passed,"error":err,"ms":elapsed})
+            out.append({"case":label,"pass":passed,"error":err,"ms":elapsed,**diagnostics})
         print(json.dumps({"event":"butler-bench","run":run_id,"provider":provider,
                           "model":optionset[2],"passed":sum(case["pass"] for case in out),
                           "count":len(out),"errors":sum(case["error"] for case in out),
