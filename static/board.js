@@ -15,7 +15,7 @@ function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEve
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
 function field(name,c){const l=el('label',name,'field');l.append(c);return l}
 function select(rows,value){const n=el('select');for(const [key,label] of rows){const o=el('option',label);o.value=key;n.append(o)}if(value!=null)n.value=value;return n}
-async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:(publicBoard?{'X-Turnover-Board':'shared'}:{});if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Refresh before retrying.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
+async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:(publicBoard?{'X-Turnover-Board':'shared'}:{});if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Check your connection and try again.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
 function notice(where,text,error){let n=where.querySelector('.notice');if(!n){n=el('p',null,'notice');n.setAttribute('role','status');where.append(n)}n.hidden=!text;n.classList.toggle('error',!!error);n.textContent=text}
 const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
@@ -176,10 +176,10 @@ function render(){
   highlighted=null;
 }
 async function load(){
-  if(busy)return;busy=true;$('#refresh').disabled=true;$('#content').setAttribute('aria-busy','true');
+  if(busy)return;busy=true;$('#content').setAttribute('aria-busy','true');
   try{board=await request('/api/board');versions=JSON.stringify(board);$('#share').disabled=false;$('#guest').disabled=false;notice($('main'),'');render()}
   catch(e){notice($('main'),e.message,true);if(!board)$('#content').replaceChildren(btn('Could not load rooms. Try again',load))}
-  finally{busy=false;$('#refresh').disabled=false;$('#content').setAttribute('aria-busy','false')}
+  finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
 function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
 async function save(path,body,finish){
@@ -264,5 +264,4 @@ $('#pending-only').onclick=()=>{inboxFilter='pending';if(board)render()};
 $('#all-messages').onclick=()=>{inboxFilter='all';if(board)render()};
 $('#room-search').addEventListener('input',()=>{if(board)render()});
 $('#guest').onclick=()=>guest();
-$('#refresh').onclick=load;
 load();
