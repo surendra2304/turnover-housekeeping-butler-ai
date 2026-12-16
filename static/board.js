@@ -4,7 +4,7 @@ let board=null, busy=false, highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
 const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
-let shiftKey=startingHash.get('shift'), versions='', polling=false, boardTag=null;
+let shiftKey=startingHash.get('shift'), versions='', polling=false, boardTag=null, actionEpoch=0;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,fn,cls){const n=el('button',text,cls);n.type='button';n.addEventListener('click',fn);return n}
 function group(...nodes){const n=el('div',null,'actions');n.append(...nodes);return n}
@@ -54,11 +54,14 @@ function render(){
   }
   $('#content').replaceChildren(grid);
   const messages=el('div',null,'message-list'), waiting=pending().length;
+  const reviewLink=$('#review-link');reviewLink.hidden=!waiting;reviewLink.textContent=waiting+' '+(waiting===1?'request':'requests')+' to review';
   $('#inbox-summary').textContent=board.messages.length?(waiting?waiting+' need staff review.':'No messages need review.'):'No requests yet. Try sending a sample guest message.';
   for(const m of [...board.messages].sort((a,b)=>Number(b.status==='review')-Number(a.status==='review')||b.id-a.id)){
     const line=el('article',null,'message'), text=el('div',null,'message-copy');
     const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed'};
     text.append(el('span','Room '+m.room+' · '+(labels[m.status]||m.status),'message-label'),el('p',m.original));
+    const filed=board.tasks.filter(t=>t.message_id===m.id);
+    if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
     const control=btn(m.status==='review'?'Review':'Open room',()=>m.status==='review'?review(m.id):room(m.room),'secondary');
     control.id='message-'+m.id; control.setAttribute('aria-label',(m.status==='review'?'Review guest message for room ':'Open room ')+m.room);line.append(text,control);messages.append(line);
   }
@@ -74,19 +77,21 @@ async function load(){
 }
 function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
 async function save(path,body,finish){
-  if(busy)return;busy=true;
-  const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')];controls.forEach(x=>x.disabled=true);
+  if(busy)return;busy=true;actionEpoch++;
+  const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')].map(x=>[x,x.disabled]);
+  controls.forEach(([x])=>x.disabled=true);
   notice(p,path.endsWith('/requests')?'Sending request…':'Saving…');
   try{
-    board=await request(path,body);versions=JSON.stringify(board);boardTag=null;
+    const result=await request(path,body);const receipt=result.submitted_message||null;
+    delete result.submitted_message;board=result;versions=JSON.stringify(board);boardTag=null;
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
-    render();if($('#dialog').open)finish();
-    const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:path.endsWith('/requests')?'Request saved. Check the message status below.':'Saved.';
+    render();if($('#dialog').open)finish(receipt);
+    const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':'Request saved. Staff have reviewed it.'):'Saved.';
     if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
-  finally{busy=false;controls.forEach(x=>x.disabled=false)}
+  finally{busy=false;controls.forEach(([x,wasDisabled])=>x.disabled=wasDisabled)}
 }
 function room(number){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
@@ -95,11 +100,25 @@ function room(number){
   brief.append(el('p',[r.category,r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
   p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>room(number));
-  if(r.status==='occupied')p.append(group(btn('Check guest out',()=>go('checkout'),'primary')));
-  if(r.status==='dirty'){
-    const chosen=select([['','Choose a cleaner'],...board.cleaners.map(x=>[x,x])],tasks(number).find(t=>t.kind==='cleaning')?.assignee||'');
-    p.append(field('Cleaner',chosen),group(btn('Assign cleaner',()=>go('assign',{cleaner:chosen.value})),btn('Mark cleaned',()=>go('clean'),'primary')));
-  }
+  const work=el('section',null,'work-step');
+  if(r.status==='occupied'){
+    work.append(el('h3','Checkout'),el('p','Checkout moves this room to Needs cleaning and opens one cleaning task.','help'),group(btn('Check guest out',()=>go('checkout'),'primary')));
+  }else if(r.status==='dirty'){
+    const assigned=tasks(number).find(t=>t.kind==='cleaning')?.assignee;
+    work.append(el('h3','Turnover cleaning'),el('p',assigned?'Assigned to '+assigned+'. Mark the room cleaned when the work is done.':'Choose a cleaner to put the turnover task on their list.','help'));
+    const chosen=select([['','Choose a cleaner'],...board.cleaners.map(x=>[x,x])],assigned||'');
+    const assign=btn(assigned?'Reassign cleaner':'Assign cleaner',()=>go('assign',{cleaner:chosen.value}),assigned?'secondary':'primary');
+    const validate=()=>{assign.disabled=!chosen.value||chosen.value===assigned};
+    chosen.addEventListener('change',validate); validate();
+    if(assigned){
+      work.append(group(btn('Mark cleaned',()=>go('clean'),'primary')));
+      const change=el('details',null,'reassign');change.append(el('summary','Change cleaner'),field('Cleaner',chosen),group(assign));work.append(change);
+    }else{
+      const clean=btn('Mark cleaned',()=>go('clean'),'secondary');
+      work.append(field('Cleaner',chosen),group(assign,clean));
+    }
+  }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'));
+  p.append(work);
   p.append(el('h3','Guest requests & notes'));
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
   if(ns.length){const list=el('ul',null,'notes');for(const n of ns){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}p.append(list)}
@@ -117,15 +136,15 @@ function guest(number){
 }
 function review(id){
   const m=board.messages.find(x=>x.id===id),p=drawer('Review room '+m.room),a=el('textarea');
-  a.rows=3;a.maxLength=300;a.value=m.original.slice(0,300);
+  a.rows=3;a.maxLength=300;a.placeholder='What should staff do for this room?';
   const go=action=>save('/api/requests/'+id+'/review',{action,note:a.value},()=>room(m.room));
   p.append(el('p',m.original,'request'),el('p',m.reason,'help'),field('Staff note',a),group(btn('Record note',()=>go('record'),'primary'),btn('Dismiss',()=>go('dismiss'))));
 }
 async function syncShift(){
   if((!publicBoard&&!shiftKey)||busy||polling||document.hidden)return;
-  polling=true;const token=shiftKey;
+  polling=true;const token=shiftKey, epoch=actionEpoch;
   try{
-    const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey){boardTag=null;return}const v=JSON.stringify(data);
+    const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey||epoch!==actionEpoch){boardTag=null;return}const v=JSON.stringify(data);
     if(!busy&&token===shiftKey&&v!==versions){board=data;versions=v;render();notice($('main'),'')}
   }catch(e){if(!busy&&token===shiftKey)notice($('main'),e.message,true)}
   finally{polling=false}

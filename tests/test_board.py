@@ -137,12 +137,16 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(s,200)
         self.assertEqual([x["label"] for x in b["tasks"] if x["room"]==104],["extra towels","skip cleaning today"])
         self.assertEqual(self.status(b,104),"occupied")
+        receipt=b["submitted_message"]
+        self.assertEqual(receipt,{"id":b["messages"][0]["id"],"status":"filed"})
+        self.assertEqual({x["message_id"] for x in b["tasks"] if x["room"]==104},{receipt["id"]})
 
     def test_provider_failure_preserves_original(self):
         with patch.dict(os.environ,{"GEMINI_API_KEY":"stub"}),patch.object(app.urllib.request,"urlopen",side_effect=TimeoutError):
             s,b=self.call("/api/rooms/104/requests",{"message":"Can someone help with something?"})
         m=b["messages"][0]
         self.assertEqual((s,m["status"],m["original"]),(200,"review","Can someone help with something?"))
+        self.assertEqual(b["submitted_message"],{"id":m["id"],"status":"review"})
         s,b=self.call("/api/requests/"+str(m["id"])+"/review",{"action":"record","note":"Call to clarify."})
         self.assertEqual((s,b["messages"][0]["status"],b["tasks"][-1]["label"]),(200,"filed","Call to clarify."))
 

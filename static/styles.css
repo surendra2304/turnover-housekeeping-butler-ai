@@ -34,3 +34,5 @@ main{padding-top:28px}.intro{padding-bottom:12px;margin-bottom:14px;border:0;ali
 @media(max-width:350px){.intro h1{font-size:24px}.guest svg{display:none}.room-action{padding-inline:5px}.priority .room-action{padding-inline:8px}}
 
 .hotel-link{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:4px;color:#f6fff4;font-weight:650;font-size:13px;text-decoration:none}.hotel-link:hover{text-decoration:underline}.hotel-link:focus-visible{outline-color:#a8e1c6}.hotel-link span{color:#b4d8c3}
+
+.work-step{margin:12px 0 18px;padding:12px;border:1px solid #d3e0d5;border-radius:10px;background:#f5f8f4}.work-step h3{font-size:16px}.work-step .help{margin-top:3px}.work-step .actions:last-child{margin-bottom:0}.reassign summary{cursor:pointer;color:#24523d;font-weight:660;min-height:38px;padding-top:7px}.review-link{display:inline-flex;align-items:center;min-height:44px;margin:0 0 9px;padding:2px 12px;border-radius:8px;background:#f7ead7;color:#694210;font-size:13px;font-weight:700}.review-link[hidden]{display:none}.message-results{margin:6px 0;padding-left:17px;color:#315b47;font-size:13px}

@@ -1,18 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142e25"><title>Linden House · Hotel view</title><link rel="stylesheet" href="/hotel.css?v=1"><script src="/hotel.js?v=1" defer></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142e25"><title>Linden House · Hotel view</title><link rel="stylesheet" href="/hotel.css?v=2"><script src="/hotel.js?v=2" defer></script></head>
 <body><header class="mast"><div><a id="board-link" href="/" aria-label="Back to the housekeeping board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>Staff board</a><span>Linden House</span></div></header>
 <main><div class="intro"><div><p class="eyebrow">PROPERTY VIEW</p><h1>Linden House</h1><p class="sub">Tap a numbered window to see the room and its assignments.</p></div><button id="light" class="utility" aria-pressed="false" type="button"><span aria-hidden="true">◐</span> Evening view</button></div>
 <div id="connection" class="connection" role="status">Loading rooms…</div><button class="utility retry" id="retry" hidden>Try again</button>
-<section class="scene" id="scene" aria-label="Hotel building with ten room windows" data-light="day">
-<div class="sky-decoration" aria-hidden="true"></div><div class="ground" aria-hidden="true"></div>
-<div class="building">
-<div class="roof" aria-hidden="true"><i></i><b></b><i></i></div>
-<div class="facade">
-<div class="cornice" aria-hidden="true"></div>
-<section class="floor upper" aria-label="Second floor"><div class="floor-label" aria-hidden="true">LEVEL 02</div><div class="window-row" id="upper"></div></section>
-<section class="floor lower" aria-label="First floor"><div class="floor-label" aria-hidden="true">LEVEL 01</div><div class="window-row" id="lower"></div></section>
-<div class="street-floor" aria-hidden="true"><div class="lobby-window"></div><div class="entry"><div class="nameplate">LINDEN HOUSE</div><div class="doors"></div></div><div class="lobby-window"></div></div>
-</div><div class="plinth" aria-hidden="true"></div></div>
-<div class="planter left" aria-hidden="true"></div><div class="planter right" aria-hidden="true"></div>
+<section class="scene facade-photo" id="scene" aria-label="Hotel building with ten room windows" data-light="day">
+<img class="hotel-photo" src="/linden-facade.webp" srcset="/linden-facade-small.webp 768w, /linden-facade.webp 1440w" sizes="(max-width: 1140px) 96vw, 1076px" alt="" width="1536" height="1024" fetchpriority="high" decoding="async">
+<section class="photo-floor photo-upper" aria-label="Second floor"><div id="upper"></div></section>
+<section class="photo-floor photo-lower" aria-label="First floor"><div id="lower"></div></section>
 </section>
 <ul class="legend" aria-label="Room statuses"><li><i class="dirty"></i>Needs cleaning</li><li><i class="occupied"></i>Occupied</li><li><i class="ready"></i>Ready</li></ul>
 <footer>Fictional hotel · This view uses the same rooms as the staff board.</footer>

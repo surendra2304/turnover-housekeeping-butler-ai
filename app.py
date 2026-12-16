@@ -76,7 +76,7 @@ def snapshot(db,sid):
         return [dict(r) for r in db.execute(sql,args)]
     return {
       "rooms":rows("SELECT number,category,status,guest,arrival FROM rooms WHERE sid=? ORDER BY CASE WHEN arrival=? THEN 0 ELSE 1 END,number",(sid,today())),
-      "tasks":rows("SELECT id,room,kind,label,assignee,done FROM tasks WHERE sid=? ORDER BY id",(sid,)),
+      "tasks":rows("SELECT id,room,kind,label,assignee,done,message_id FROM tasks WHERE sid=? ORDER BY id",(sid,)),
       "messages":rows("SELECT id,room,original,status,reason FROM messages WHERE sid=? ORDER BY id DESC",(sid,)),
       "cleaners":CLEANERS,"today":today(),
     }
@@ -235,7 +235,9 @@ def guest_request(sid,num,b):
             if items:
                 db.executemany("INSERT INTO tasks(sid,room,kind,label,message_id) VALUES(?,?,?,?,?)",[(sid,num,k,q,ident) for k,q in items])
             db.execute("UPDATE messages SET status=?,reason=? WHERE id=?",("filed" if items else "review",reason,ident))
-        return snapshot(db,sid)
+        result=snapshot(db,sid)
+        result["submitted_message"]=next({"id":m["id"],"status":m["status"]} for m in result["messages"] if m["id"]==ident)
+        return result
 
 def review(db,sid,ident,b):
     m=db.execute("SELECT * FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()
@@ -254,7 +256,7 @@ def review(db,sid,ident,b):
         raise Problem(422,"Add a staff note or choose Dismiss.")
     db.execute("UPDATE messages SET status=?,reason=NULL WHERE id=?",(status,ident))
 
-ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript")}
+ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp")}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,result,kind="application/json"):
