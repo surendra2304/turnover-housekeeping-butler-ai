@@ -32,3 +32,5 @@ main{padding-top:28px}.intro{padding-bottom:12px;margin-bottom:14px;border:0;ali
 @media(max-width:780px){.room-groups{gap:13px}.lane{padding-inline:9px}.lane-head{min-height:55px}.room{min-height:56px}.priority{min-height:64px}}
 @media(max-width:420px){main{padding-inline:14px;padding-top:17px}.intro{align-items:center;gap:7px}.intro h1{font-size:27px}.subhead{max-width:165px}.guest{padding-inline:8px}.mast-inner{padding:9px 14px}}
 @media(max-width:350px){.intro h1{font-size:24px}.guest svg{display:none}.room-action{padding-inline:5px}.priority .room-action{padding-inline:8px}}
+
+.hotel-link{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:4px;color:#f6fff4;font-weight:650;font-size:13px;text-decoration:none}.hotel-link:hover{text-decoration:underline}.hotel-link:focus-visible{outline-color:#a8e1c6}.hotel-link span{color:#b4d8c3}

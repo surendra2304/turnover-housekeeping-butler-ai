@@ -134,4 +134,11 @@ async function syncShift(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
 $('#guest').onclick=()=>guest(104);
-load();
+const hotelUrl=new URL('/hotel',location.href);
+if(!publicBoard)hotelUrl.searchParams.set('practice','1');
+if(shiftKey)hotelUrl.hash=new URLSearchParams({shift:shiftKey}).toString();
+$('#hotel-link').href=hotelUrl.pathname+hotelUrl.search+hotelUrl.hash;
+load().then(()=>{
+ const selectedRoom=new URLSearchParams(location.search).get('room');
+ if(/^\d{3}$/.test(selectedRoom||'')&&board?.rooms.some(r=>r.number===Number(selectedRoom)))room(Number(selectedRoom));
+});
