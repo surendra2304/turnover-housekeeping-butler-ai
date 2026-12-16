@@ -162,6 +162,10 @@ def model_settings():
                 os.getenv("OPENAI_MODEL", "gpt-4o-mini"), False)
     return ("", "", "", False)
 
+def log_model_error(kind, started, status=None):
+    # Operational metadata only: never log provider bodies, keys, or guest text.
+    print(f"guest_ai_error type={kind} status={status or '-'} elapsed_ms={round((time.monotonic()-started)*1000)}", flush=True)
+
 def classify(raw, settings=None, diagnostics=None):
     key,url,model,gemini=settings or model_settings()
     if not key:
@@ -179,15 +183,17 @@ def classify(raw, settings=None, diagnostics=None):
     headers={"Content-Type":"application/json"}
     if key:
         headers["Authorization"]="Bearer "+key
+    started=time.monotonic()
     try:
         req=urllib.request.Request(url+"/chat/completions",json.dumps(payload).encode(),headers)
-        with urllib.request.urlopen(req,timeout=9) as response:
+        with urllib.request.urlopen(req,timeout=18) as response:
             result=json.loads(response.read(60000))
         answer,reason=extract(json.loads(result["choices"][0]["message"]["content"]),raw)
         if diagnostics is not None and reason:
             diagnostics["result"]=("review" if reason=="The message needs staff judgment." else "invalid_extraction")
         return answer,reason
     except urllib.error.HTTPError as e:
+        log_model_error("provider_http",started,e.code)
         if diagnostics is not None:
             diagnostics["http"]=e.code
             try:
@@ -198,6 +204,7 @@ def classify(raw, settings=None, diagnostics=None):
                 pass
         return None,"AI couldn't process this message. The original is saved."
     except (OSError,ValueError,TypeError,KeyError,IndexError) as e:
+        log_model_error(type(e).__name__,started)
         if diagnostics is not None:
             diagnostics["error_type"]=type(e).__name__
         return None,"AI couldn't process this message. The original is saved."
