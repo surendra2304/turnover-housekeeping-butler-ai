@@ -11,7 +11,7 @@ Set the server-only `GEMINI_API_KEY` in Render to enable AI guest requests.
 `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. The demo calls Google’s Gemini API using its OpenAI-compatible request format. Never commit a key. No key means review-only
 mode, not simulated AI output on the live site.
 
-Each visitor gets a separate demo board, without an account. Free Render instances
+The normal URL opens a shared demo board without an account. Private practice is available separately. Free Render instances
 can sleep and reset local SQLite data; the app reseeds on the first visit after a
 reset. Use made-up guest details only. Production would use authenticated property
 access and persistent storage. The booking events API accepts the brief's sample
@@ -21,6 +21,14 @@ order in this demo. Arrival priority uses UTC.
 AI assistance: OpenAI's assistant helped implement, test, and document this demo.
 Model calls in tests are stubbed. Verify the public demo and a real provider call
 before claiming either works in the submission.
+
+### Guest messages and shared shifts
+
+The main board is for staff. Open Guest inbox, then Simulate guest message to
+stand in for a guest channel. The sample message uses the same room-specific API
+as a real integration would. No WhatsApp or customer portal is connected. The
+original message stays visible in the inbox and extracted tasks or notes appear
+in room details.
 
 ### Two phones on one shift
 

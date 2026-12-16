@@ -50,3 +50,36 @@ dialog{background:#fff}.dialog-head{border-bottom:1px solid var(--line);padding-
   .rail nav button[aria-pressed=true]{background:#2d4538;color:#fff;border-color:#597163}
   .rail nav #guest{background:#e1ebe2;color:#233d2e;border-color:#e1ebe2;border-radius:4px}
 }
+
+/* Editorial shift sheet: one featured surface; everything else is a readable list. */
+:root{--page:#f8f5ee;--panel:#fffdf8;--ink:#202820;--secondary:#4d5a51;--line:#d7d8ca;--accent:#28523e;--accent-strong:#193c2e}
+.toolbar,.rail{background:#173327}
+.issue{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:16px;padding:15px 16px;color:#fffaf0;background:#18392a;margin-bottom:20px;min-height:96px;align-items:center}
+.issue:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#142e22 6%,#163527f0 44%,#17332755 100%),url('/courtyard.webp') right 42%/auto 180% no-repeat}
+.issue-kicker,.issue time{color:#f1dfbc}.issue time{align-self:end}
+.queue h2,.summary h2{font:500 26px/1.1 Georgia,serif;letter-spacing:-.025em}
+.featured-room{background:linear-gradient(105deg,#e9efe5,#f4f1e5);border:0;border-radius:15px;padding:13px;box-shadow:none}
+.feature-action,.queue-list .queue-action{border-radius:999px;padding-inline:14px}
+.queue-list .queue-action{border-color:transparent;color:#234734;background:#e9eee5}
+.status-strip .glance{gap:0;border-block:1px solid var(--line)}
+.status-strip .metric{background:none;border:0;border-radius:0;box-shadow:none;padding-inline:8px}
+.status-strip .metric+.metric{border-left:1px solid var(--line)}
+.status-strip .metric:hover,.room:hover{transform:none;background:#f0ede3}
+.grid{display:block}.lane{display:block;background:transparent;border:0;border-radius:0;padding:0;margin-bottom:18px}
+.lane-head{padding:8px 3px}
+.room{display:block;border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent;box-shadow:none}
+.inbox-list{gap:0}.inbox-card{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding-inline:2px}
+#inbox-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}#inbox-tools[hidden]{display:none}
+#inbox-tools p{margin:4px 0;color:var(--secondary)}
+#inbox-tools .tabs{width:100%}.guest-sim{min-height:44px;display:inline-flex;align-items:center;gap:6px;border-radius:999px;color:var(--accent-strong);background:#e8eee3;border-color:#d7dfd2}.guest-sim svg{width:17px;height:17px}
+dialog{background:var(--panel)}.summary .pill,.queue-count{border-radius:999px}
+@media(max-width:760px){
+ main{padding-inline:14px}.issue{min-height:81px;margin-bottom:15px;padding:12px}
+ .issue h1{font-size:33px}.issue time{font-size:10px}
+ .featured-room{padding:10px;min-height:76px}
+ .rail nav{grid-template-columns:repeat(3,minmax(0,1fr));background:#173327}
+ .rail nav button,.rail nav button[aria-pressed=true]{border:0;background:transparent;color:#f7f5ed;border-radius:12px}
+ .rail nav button[aria-pressed=true]{background:#345748}
+ #inbox-tools{flex-direction:row;align-items:start}
+}
+@media(max-width:360px){.issue h1{font-size:28px}.feature-action{padding-inline:10px}.issue time{max-width:70px;white-space:normal;text-align:right}}

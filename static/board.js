@@ -1,6 +1,6 @@
 'use strict';
 const $=q=>document.querySelector(q);
-let board=null, view='today', busy=false, filter='all', inboxFilter='pending', highlighted=null, toastTimer;
+let board=null, view='today', busy=false, filter='all', inboxFilter='all', highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
 const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
@@ -100,7 +100,11 @@ function renderShift(){
   team.append(tHead,members);
   const queueColumn=el('div',null,'queue-column');
   const strip=el('section',null,'status-strip');strip.setAttribute('aria-label','Rooms by status');strip.append(glance);
-  queueColumn.append(panel,strip);extras.append(arrive,team);area.append(queueColumn,extras);target.replaceChildren(area);
+  const inbox=el('section',null,'summary shift-inbox'), inboxHead=el('div',null,'queue-heading');
+  inboxHead.append(el('h2','Guest messages'),el('span',pending().length+' to review','pill'));
+  const inboxLink=btn('Open guest inbox',()=>{inboxFilter='all';switchView('review')},'link-button');
+  inbox.append(inboxHead,el('p',board.messages.length?board.messages.length+' received on this board.':'Incoming guest messages appear here.','request-preview'),inboxLink);
+  queueColumn.append(panel,strip);extras.append(inbox,arrive,team);area.append(queueColumn,extras);target.replaceChildren(area);
 }
 function renderTabs(){
   const nav=$('#status-tabs');
@@ -214,15 +218,15 @@ function room(number){
   if(ns.length){const list=el('ul',null,'notes');for(const n of ns){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}p.append(list)}
   else p.append(el('p','No guest requests yet.','help'));
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
-  p.append(group(btn('+ Guest request',()=>guest(number))));
+  p.append(group(btn('Simulate guest message',()=>guest(number))));
 }
 function guest(number){
   if(!board)return;
-  const p=drawer('Guest request'),form=el('form'),n=select(board.rooms.map(r=>[r.number,'Room '+r.number]),number),a=el('textarea'),go=btn('Save request',()=>{},'primary');
+  const p=drawer('Simulate guest message'),form=el('form'),n=select(board.rooms.map(r=>[r.number,'Room '+r.number]),number),a=el('textarea'),go=btn('Send sample message',()=>{},'primary');
   a.rows=4;a.maxLength=600;a.required=true;a.placeholder='Could I have extra towels? Please skip cleaning today.';go.type='submit';
   form.append(field('Room',n),field('Guest message',a),group(go));
   form.addEventListener('submit',ev=>{ev.preventDefault();save('/api/rooms/'+n.value+'/requests',{message:a.value},()=>room(Number(n.value)))});
-  p.append(el('p','Use a made-up message. Unclear requests stay in the staff review queue.','help'),form);
+  p.append(el('p','This demo simulates a message from a guest. Use fictional details. Unclear requests are kept for staff review.','help'),form);
 }
 function review(id){
   const m=board.messages.find(x=>x.id===id),p=drawer('Review room '+m.room),a=el('textarea');
