@@ -12,7 +12,7 @@ function field(name,c){const l=el('label',name,'field');l.append(c);return l}
 function select(rows,value){const n=el('select');for(const [key,label] of rows){const o=el('option',label);o.value=key;n.append(o)}if(value!=null)n.value=value;return n}
 async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:(publicBoard?{'X-Turnover-Board':'shared'}:{});if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Check your connection and try again.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
 function notice(where,text,error){let n=where.querySelector('.notice');if(!n){n=el('p',null,'notice');n.setAttribute('role','status');where.append(n)}n.hidden=!text;n.classList.toggle('error',!!error);n.textContent=text}
-const status={dirty:'Dirty',ready:'Ready',occupied:'Occupied'};
+const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 
@@ -23,20 +23,30 @@ function render(){
     const rooms=board.rooms.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
     const section=el('section',null,'lane '+key), heading=el('div',null,'lane-head'), h=el('h2',status[key]), count=el('span',rooms.length,'count');
     h.id='group-'+key; section.setAttribute('aria-labelledby',h.id);
-    heading.append(el('span',null,'dot'),h,count);section.append(heading);
+    const label=el('div',null,'lane-title');label.append(h,el('span',{dirty:'Turnover queue',occupied:'Guests in house',ready:'Available for arrival'}[key],'lane-caption'));
+    heading.append(label,count);section.append(heading);
     if(!rooms.length)section.append(el('p','No '+status[key].toLowerCase()+' rooms.','help empty'));
     for(const r of rooms){
       const clean=tasks(r.number).find(t=>t.kind==='cleaning');
-      const messages=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
+      const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
       const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
-      const data=el('span',null,'room-data'), meta=el('span',r.status==='dirty'?(clean?.assignee||'Unassigned'):(r.guest||r.category),'room-meta');
-      const detail=el('span',r.category,'room-kind');
-      data.append(r.status==='ready'?el('span','Ready for check-in','room-meta'):meta);
-      if(guestTasks.length||messages)data.append(el('span',messages?messages+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
-      const b=btn('',()=>room(r.number),'room');b.id='room-'+r.number;
-      b.append(el('strong',r.number,'room-number'),data);
-      const side=el('span',null,'room-side');side.append(r.arrival===board.today?el('span','Arrives today','arrival'):detail,el('span','›','chevron'));b.append(side);
-      const label=['Room '+r.number,status[key],data.textContent,side.firstChild.textContent];b.setAttribute('aria-label',label.join(', '));
+      const priority=r.status==='dirty'&&r.arrival===board.today;
+      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):'Open';
+      const main=el('span',null,'room-data'), title=el('span',null,'room-name');
+      title.append(el('strong','Room '+r.number));
+      if(priority)title.append(el('span','Arrival today','arrival'));
+      const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
+      main.append(title,el('span',r.category+' · '+subtitle,'room-meta'));
+      if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
+      const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
+      const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.45');
+      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M6 20h12M8 20V5h8v15m-2.4-7h.1');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+      svg.append(path);pictogram.append(svg);
+      const cta=el('span',action,'room-action');
+      b.append(pictogram,main,cta);
+      b.setAttribute('aria-label',[action+' room '+r.number,status[key],r.category,subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
       if(highlighted===r.number)b.classList.add('updated');
       section.append(b);
     }
