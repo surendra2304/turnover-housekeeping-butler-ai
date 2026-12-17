@@ -1,6 +1,6 @@
 'use strict';
 const $=q=>document.querySelector(q);
-const bedLabel=value=>value==='Suite'?'':({King:'King bed',Queen:'Queen bed',Twin:'Two single beds'})[value]||value;
+const bedLabel=value=>value==='Suite'?'':({King:'King bed',Queen:'Queen bed',Twin:'Twin'})[value]||value;
 let board=null, busy=false, highlighted=null, toastTimer, openRoomNumber=null;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));

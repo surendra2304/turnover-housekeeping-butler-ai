@@ -174,7 +174,7 @@ function renderDetail(){
   const review=pending.length;
   const state=node('span',statuses[room.status],'detail-state '+room.status);
   const body=$('#detail-body');
-  const beds={King:'King bed',Queen:'Queen bed',Twin:'Two single beds'};
+  const beds={King:'King bed',Queen:'Queen bed',Twin:'Twin'};
   body.replaceChildren(state);
   const roomDetails=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
   if(roomDetails)body.append(node('p',roomDetails,'detail-line'));
