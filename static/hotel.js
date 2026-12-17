@@ -179,7 +179,8 @@ function renderDetail(){
   renderControls(room,clean,pending,open);
 }
 function render(){
- const ordered=[...data.rooms].sort((a,b)=>a.number-b.number);
+ const floorOrder=n=>n===106?205:n;
+ const ordered=[...data.rooms].sort((a,b)=>floorOrder(a.number)-floorOrder(b.number));
  for(const r of ordered){
    let b=windows.get(r.number);
    if(!b){
@@ -188,7 +189,7 @@ function render(){
      const plaque=node('span',null,'number'),dot=node('i',null,'indicator');dot.setAttribute('aria-hidden','true');
      plaque.append(dot,node('span',r.number));b.append(pane,plaque);
      b.addEventListener('click',()=>openRoom(r.number));
-     (r.number>=200?$('#upper'):$('#lower')).append(b);windows.set(r.number,b);
+     (floorOrder(r.number)>=200?$('#upper'):$('#lower')).append(b);windows.set(r.number,b);
    }
    const work=data.tasks.filter(t=>t.room===r.number&&!t.done);
    const clean=work.find(t=>t.kind==='cleaning');
