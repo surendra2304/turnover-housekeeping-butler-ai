@@ -660,6 +660,28 @@ def seed_shared_cleaning_priority_once():
         return {"status":"scheduled","room":number,"date":due}
 
 
+def seed_vacant_priority_demo_once():
+    """Fallback when no current cleaning task can be reused."""
+    sid="public-demo"
+    key="2026-12-17-owner-vacant-room-priority-example"
+    with db_open(write=True) as db:
+        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
+            return None
+        due=today()
+        existing=db.execute("""SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=?
+            ORDER BY number LIMIT 1""",(sid,due)).fetchone()
+        if existing:
+            return {"status":"already_present","room":existing["number"],"date":due}
+        target=db.execute("""SELECT number FROM rooms WHERE sid=? AND status='ready' AND arrival IS NULL
+            ORDER BY CASE WHEN number=102 THEN 0 ELSE 1 END,number LIMIT 1""",(sid,)).fetchone()
+        if not target:
+            return {"status":"no_unreserved_vacant_room"}
+        number=target["number"]
+        db.execute("UPDATE rooms SET status='dirty',arrival=? WHERE sid=? AND number=?",(due,sid,number))
+        clean_task(db,sid,number)
+        return {"status":"created","room":number,"date":due}
+
+
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -688,6 +710,9 @@ if __name__=="__main__":
     priority=seed_shared_cleaning_priority_once()
     if priority is not None:
         print("shared_sample_priority="+json.dumps(priority),flush=True)
+    demo_priority=seed_vacant_priority_demo_once()
+    if demo_priority is not None:
+        print("shared_vacant_priority="+json.dumps(demo_priority),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
