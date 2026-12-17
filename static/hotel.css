@@ -121,11 +121,9 @@ body{margin:0;min-height:0}
 #property[data-light=night] .backdrop{background:radial-gradient(ellipse at 50% 10%,#263c56,#1c252e 52%,#121617)}
 .facade-image,.facade-shade{position:absolute;inset:0;pointer-events:none}
 .facade-shade{background:linear-gradient(to bottom,#19191321,transparent 23%,transparent 75%,#1d150d33)}
-.scene[data-light=night] .hotel-photo{filter:brightness(.63) saturate(.79) contrast(1.06)}
-.facade-shade::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#182e5299,#23365414 65%,#111b3359);opacity:0}
-.scene[data-light=night] .facade-shade::before{opacity:1}
-.scene[data-light=night] .window.occupied .pane{opacity:.55;background:radial-gradient(ellipse at 50% 58%,#ffe1a77a,#e7ae4b26 68%,transparent);box-shadow:0 0 12px #f7b86640}
-.scene[data-light=night] .window:is(:hover,:focus-visible) .pane{opacity:1}
+.scene[data-light=day] .hotel-photo{filter:brightness(1.55) saturate(.74) contrast(.90) sepia(.13)}
+.facade-shade::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#adcbe756,transparent 60%,#eed5a125);opacity:0}
+.scene[data-light=day] .facade-shade::before{opacity:1}
 .property-top{padding-bottom:30px;background:linear-gradient(#151d20df,#151d206b 57%,transparent)}
 .property-top nav{width:min(100%,1440px);margin-inline:auto}
 .property-name{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;text-align:center}
