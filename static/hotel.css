@@ -120,10 +120,12 @@ body{margin:0;min-height:0}
 .backdrop{background:radial-gradient(ellipse at 50% 18%,#8c9b9e,#52463d 58%,#2e251f)}
 #property[data-light=night] .backdrop{background:radial-gradient(ellipse at 50% 10%,#263c56,#1c252e 52%,#121617)}
 .facade-image,.facade-shade{position:absolute;inset:0;pointer-events:none}
-.facade-night{opacity:0}.facade-night img:not([src]){visibility:hidden}
-.scene[data-light=night] .facade-night{opacity:1}
-.scene[data-light=night] .facade-day{opacity:0}
 .facade-shade{background:linear-gradient(to bottom,#19191321,transparent 23%,transparent 75%,#1d150d33)}
+.scene[data-light=night] .hotel-photo{filter:brightness(.63) saturate(.79) contrast(1.06)}
+.facade-shade::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#182e5299,#23365414 65%,#111b3359);opacity:0}
+.scene[data-light=night] .facade-shade::before{opacity:1}
+.scene[data-light=night] .window.occupied .pane{opacity:.55;background:radial-gradient(ellipse at 50% 58%,#ffe1a77a,#e7ae4b26 68%,transparent);box-shadow:0 0 12px #f7b86640}
+.scene[data-light=night] .window:is(:hover,:focus-visible) .pane{opacity:1}
 .property-top{padding-bottom:30px;background:linear-gradient(#151d20df,#151d206b 57%,transparent)}
 .property-top nav{width:min(100%,1440px);margin-inline:auto}
 .property-name{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;text-align:center}
@@ -141,20 +143,18 @@ body{margin:0;min-height:0}
 .window.ready .indicator,.legend .ready{background:var(--linden-ready)}
 .property-bottom{background:linear-gradient(transparent,#151a1bce 35%,#151a1bed);color:var(--linden-ivory)}
 .property-tip{font-size:12px}
-.lighting-note{position:absolute;z-index:2;top:calc(60px + env(safe-area-inset-top,0px));right:12px;max-width:calc(100% - 24px);background:#1c2127;color:#fff0d6;border:1px solid #c8a77a80;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none}
 @media(max-width:640px){
  .property-name{top:calc(60px + env(safe-area-inset-top,0px))}
  .property-top{padding-bottom:43px}.property-top h1{font-size:25px}
  .light-switch .glass{padding-inline:8px}
- .lighting-note{top:auto;bottom:86px}
 }
 @media(orientation:landscape) and (max-height:400px){
  .property-name{display:none}.property-top{padding-bottom:10px}
  .light-switch .glass{min-height:35px}
 }
 @media(prefers-reduced-motion:no-preference){
- .facade-image{transition:opacity .46s ease}
- .facade-day .hotel-photo{animation:arrive .76s cubic-bezier(.23,.61,.36,1) both}
+ .facade-shade::before{transition:opacity .42s ease}
+ .facade-image .hotel-photo{animation:arrive .76s cubic-bezier(.23,.61,.36,1) both}
  @keyframes arrive{from{scale:1.032;opacity:.56}to{scale:1;opacity:1}}
  .window .number{transition:background .18s,color .18s,transform .18s}
  .window:hover .number,.window:focus-visible .number{transform:translateY(-2px)}
@@ -176,4 +176,3 @@ body{margin:0;min-height:0}
 .light-toggle{min-width:102px}
 .light-toggle #light-label{font-size:12px}
 #property[data-light=day] .light-sun,#property[data-light=night] .light-moon{display:none}
-.light-toggle[aria-busy=true]{cursor:progress}
