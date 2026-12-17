@@ -21,6 +21,19 @@ function openRoom(number){
   if(!d.open)d.showModal();
 }
 $('#close').onclick=()=>$('#room-detail').close();
+function dismissOnBackdrop(dialog,canClose){
+  const outside=e=>{
+    const b=dialog.getBoundingClientRect();
+    return e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);
+  };
+  let startedOutside=false;
+  dialog.addEventListener('pointerdown',e=>{startedOutside=outside(e)});
+  dialog.addEventListener('click',e=>{
+    if(startedOutside&&outside(e)&&canClose())dialog.close();
+    startedOutside=false;
+  });
+}
+dismissOnBackdrop($('#room-detail'),()=>!saving);
 $('#room-detail').addEventListener('close',()=>{selected=null;controlsKey='';feedback()});
 const property=$('#property'), scene=$('#scene'), lightToggle=$('#light-toggle'), lightingNote=$('#lighting-note');
 const nightPicture=$('.facade-night'), nightImage=nightPicture.querySelector('img');
@@ -123,7 +136,7 @@ function renderControls(room,clean,reviewMessages,open){
   work.append(node('p','Clean and ready for the next check-in.','detail-line'));
   work.append(actions(button('Check in',()=>go('checkin',{},'Room '+room.number+' is now occupied.'),true)));
  }
- if(room.status!=='occupied'){root.replaceChildren(work);return;}
+ const preArrival=room.status!=='occupied';
  const guest=node('section',null,'room-section');guest.append(node('h3','Guest requests'));
  for(const m of reviewMessages){
   const note=node('textarea');note.rows=2;note.maxLength=300;note.minLength=2;
@@ -147,8 +160,8 @@ function renderControls(room,clean,reviewMessages,open){
  }
  const form=node('form'), box=node('textarea');box.rows=3;box.minLength=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
- form.append(node('p','Enter what the guest said for this room. Use sample messages only.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
  guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
 }
 

@@ -109,13 +109,6 @@ def init():
                         ON CONFLICT(sid) DO UPDATE SET revision=revision+1;
                         END""")
 
-        # Retire old stay work left open by previous releases, while retaining its history.
-        vacant=db.execute("""SELECT DISTINCT m.sid,m.room FROM messages m
-            JOIN rooms r ON r.sid=m.sid AND r.number=m.room
-            WHERE r.status!='occupied' AND m.status IN ('review','filed')""").fetchall()
-        for sid,number in vacant:
-            archive_stay_requests(db,sid,number,"Room was already vacant.")
-
 def archive_stay_requests(db,sid,number,reason="Guest checked out."):
     # Retiring a request is not a claim that the guest's request was fulfilled.
     db.execute("""UPDATE tasks SET done=1 WHERE sid=? AND room=? AND done=0 AND kind!='cleaning'
@@ -123,12 +116,6 @@ def archive_stay_requests(db,sid,number,reason="Guest checked out."):
         (sid,number,sid,number))
     db.execute("""UPDATE messages SET status='archived',reason=?
         WHERE sid=? AND room=? AND status IN ('review','filed')""",(reason,sid,number))
-
-def require_occupied(db,sid,number):
-    current=room(db,sid,number)
-    if current["status"]!="occupied":
-        raise Problem(409,"Only occupied rooms can receive guest requests.")
-    return current
 
 def today():
     return dt.datetime.now(dt.timezone.utc).date().isoformat()
@@ -222,7 +209,8 @@ def booking(db,sid,b):
     status="dirty" if kind=="checkout" else "occupied"
     db.execute("UPDATE rooms SET status=?,guest=NULL,event_at=? WHERE sid=? AND number=?",(status,at,sid,num))
     if kind=="checkout":
-        archive_stay_requests(db,sid,num)
+        if r["status"]=="occupied":
+            archive_stay_requests(db,sid,num)
         clean_task(db,sid,num)
     else:
         db.execute("UPDATE tasks SET done=1 WHERE sid=? AND room=? AND kind='cleaning' AND done=0",(sid,num))
@@ -323,8 +311,13 @@ def guest_request(sid,num,b):
     if not isinstance(raw,str) or not 3<=len(raw.strip())<=600:
         raise Problem(422,"Enter a guest message of 3–600 characters.")
     raw=raw.strip()
+    pre_arrival=b.get("pre_arrival",False)
+    if not isinstance(pre_arrival,bool):
+        raise Problem(422,"Use an existing stay or mark the request as pre-arrival.")
     with db_open(write=True) as db:
-        require_occupied(db,sid,num)
+        vacant=room(db,sid,num)["status"]!="occupied"
+        if vacant!=pre_arrival:
+            raise Problem(409,"The room status changed. Reopen the request form and try again.")
         ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?) RETURNING id",(sid,num,raw,"Saved before AI processing.")).fetchone()["id"]
         threshold=dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=1)
         cutoff=threshold if DATABASE_URL else threshold.strftime("%Y-%m-%d %H:%M:%S")
@@ -354,7 +347,6 @@ def review(db,sid,ident,b):
         raise Problem(404,"Request not found.")
     if m["status"]!="review":
         raise Problem(409,"This message was already reviewed.")
-    require_occupied(db,sid,m["room"])
     op=b.get("action")
     note=b.get("note")
     if op=="record" and isinstance(note,str) and 2<=len(note.strip())<=300:
@@ -370,7 +362,6 @@ def guest_work(db,sid,ident,op,b):
     m=db.execute("SELECT room,status FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()
     if not m:
         raise Problem(404,"Request not found.")
-    require_occupied(db,sid,m["room"])
     if op=="complete" and m["status"]=="completed":
         return
     if m["status"]!="filed":

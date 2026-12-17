@@ -78,7 +78,7 @@ function render(){
   $('#inbox-summary').textContent=waiting
     ?waiting+(waiting===1?' needs staff review':' need staff review')+(current.length>waiting?' · '+(current.length-waiting)+' filed':'')
     :current.length?current.length+(current.length===1?' filed request':' filed requests')
-    :board.rooms.some(r=>r.status==='occupied')?'No open requests. Use Log request to try a sample.':'No occupied rooms can receive requests right now.';
+    :'No open requests. Use Log request to try a sample.';
   function row(m){
     const line=el('article',null,'message'+(m.status==='review'?' review-needed':'')), text=el('div',null,'message-copy');
     const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived',completed:'Completed'};
@@ -102,15 +102,13 @@ function render(){
   inbox.replaceChildren(preview);
   $('#history').hidden=!past.length;$('#history-toggle').textContent='Request history ('+past.length+')';
   $('#history-rows').replaceChildren(...past.map(row));
-  const occupied=board.rooms.filter(r=>r.status==='occupied');
-  $('#guest').disabled=!occupied.length;
+  $('#guest').disabled=!board.rooms.length;
   const roomChoice=$('#guest-room');
   if(roomChoice){
-    const selected=roomChoice.value, form=roomChoice.form;
-    roomChoice.replaceChildren(...select(occupied.map(r=>[r.number,'Room '+r.number])).options);
+    const selected=roomChoice.value;
+    roomChoice.replaceChildren(...select(requestChoices()).options);
     roomChoice.value=selected;
-    form.querySelector('[type=submit]').disabled=!roomChoice.value;
-    if(!roomChoice.value)notice($('#drawer'),occupied.length?'That room is no longer occupied. Choose another room before sending.':'No occupied rooms can receive requests right now.',true);
+    roomChoice.dispatchEvent(new Event('change'));
   }
   if(active&&document.activeElement===document.body)document.getElementById(active)?.focus({preventScroll:true});
   highlighted=null;
@@ -185,7 +183,6 @@ function room(number,requestId){
   }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'),
     group(btn('Check in',()=>go('checkin'),'primary')));
   p.append(work);
-  if(r.status!=='occupied'){p.append(el('p','Only occupied rooms can receive guest requests.','help'));return;}
   p.append(el('h3','Guest requests & notes'));
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
   if(ns.length){
@@ -211,17 +208,27 @@ function room(number,requestId){
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
   p.append(group(btn('Guest request',()=>guest(number))));
 }
+function requestChoices(){return [...board.rooms].sort((a,b)=>a.number-b.number).map(r=>[r.number,'Room '+r.number+' · '+status[r.status]])}
 function guest(number){
-  if(!board)return;
-  const occupied=board.rooms.filter(r=>r.status==='occupied');
-  if(!occupied.length)return;
-  const p=drawer('Log guest request'),form=el('form'),n=select(occupied.map(r=>[r.number,'Room '+r.number]),occupied.some(r=>r.number===number)?number:occupied[0].number),a=el('textarea'),go=btn('Send request',()=>{},'primary');
+  if(!board?.rooms.length)return;
+  const choices=requestChoices();
+  const p=drawer('Log guest request'),form=el('form'),n=select(choices,board.rooms.some(r=>r.number===number)?number:choices[0][0]),a=el('textarea'),go=btn('Send request',()=>{},'primary'),guide=el('p','','help');
   n.id='guest-room';n.required=true;
-  n.addEventListener('change',()=>{go.disabled=!n.value;notice(p,'')});
-  a.rows=4;a.maxLength=600;a.required=true;a.placeholder='Could I have extra towels? Please skip cleaning today.';go.type='submit';
+  const chosenRoom=()=>board.rooms.find(r=>r.number===Number(n.value));
+  const update=()=>{
+    const r=chosenRoom();go.disabled=!r;
+    guide.textContent=r?.status==='occupied'?'Enter the guest’s message for their current stay.':'For a vacant room, log what staff should prepare before check-in.';
+    notice(p,'');
+  };
+  n.addEventListener('change',update);
+  a.rows=4;a.maxLength=600;a.required=true;a.placeholder='Could I have extra towels?';go.type='submit';
   form.append(field('Room',n),field('Guest message',a),group(go));
-  form.addEventListener('submit',ev=>{ev.preventDefault();save('/api/rooms/'+n.value+'/requests',{message:a.value},()=>room(Number(n.value)))});
-  p.append(el('p','Choose an occupied room and enter the guest’s words. This demo simulates the guest message here; it is not a separate guest portal.','help'),form);
+  form.addEventListener('submit',ev=>{
+    ev.preventDefault();
+    const r=chosenRoom();if(!r)return;
+    save('/api/rooms/'+r.number+'/requests',{message:a.value,pre_arrival:r.status!=='occupied'},()=>room(r.number));
+  });
+  p.append(guide,form);update();
 }
 function review(id){
   const m=board.messages.find(x=>x.id===id),p=drawer('Review room '+m.room),a=el('textarea');
@@ -261,6 +268,19 @@ async function syncShift(){
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
+function dismissOnBackdrop(dialog,canClose){
+  const outside=e=>{
+    const b=dialog.getBoundingClientRect();
+    return e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);
+  };
+  let startedOutside=false;
+  dialog.addEventListener('pointerdown',e=>{startedOutside=outside(e)});
+  dialog.addEventListener('click',e=>{
+    if(startedOutside&&outside(e)&&canClose())dialog.close();
+    startedOutside=false;
+  });
+}
+dismissOnBackdrop($('#dialog'),()=>!busy);
 $('#guest').onclick=()=>guest(104);
 const hotelUrl=new URL('/hotel',location.href);
 if(!publicBoard)hotelUrl.searchParams.set('practice','1');
