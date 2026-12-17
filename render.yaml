@@ -4,10 +4,10 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: dot/butler-storage
+    branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
