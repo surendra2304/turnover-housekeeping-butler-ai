@@ -69,11 +69,11 @@ async function saveRoom(path, payload, resultMessage){
   let result;try{result=await reply.json()}catch{throw Error('Could not read the server response. Check the room before retrying.')}
   if(!reply.ok)throw Error(result.error||'Could not save the change.');
   const receipt=result.submitted_message;delete result.submitted_message;
-  const cleaned=path.endsWith('/clean')&&selected===number&&$('#room-detail').open;
-  if(cleaned){selected=null;$('#room-detail').close()}
+  const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests'))&&selected===number&&$('#room-detail').open;
+  if(closeOnSuccess){selected=null;$('#room-detail').close()}
   data=result;etag='';controlsKey='';render();
-  if(cleaned){
-   $('#connection').textContent='Room '+number+' is ready.';
+  if(closeOnSuccess){
+   $('#connection').textContent=typeof resultMessage==='function'?resultMessage(receipt):resultMessage;
    windows.get(number)?.focus({preventScroll:true});
   }else if(selected===number){
    feedback(typeof resultMessage==='function'?resultMessage(receipt):resultMessage);
@@ -128,17 +128,17 @@ function renderControls(room,clean,reviewMessages,open){
   if(owner){
    guest.append(disclosure(title,node('p','Claimed by '+owner,'detail-line'),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true))));
   }else{
-   const who=node('select'),first=node('option','Choose a staff member');first.value='';who.append(first);
+   const who=node('select'),first=node('option','Select your name');first.value='';who.append(first);
    for(const name of data.cleaners){const option=node('option',name);option.value=name;who.append(option);}
    const claim=button('Claim request',()=>saveRoom(endpoint+'/claim',{assignee:who.value},'Request claimed by '+who.value+'.'),true);
    who.addEventListener('change',()=>{claim.disabled=!who.value});claim.disabled=true;
-   guest.append(disclosure(title,field('Staff member',who),actions(claim)));
+   guest.append(disclosure(title,field('Your name',who),actions(claim)));
   }
  }
  const form=node('form'), box=node('textarea');box.rows=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
  guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
 }
 

@@ -202,10 +202,10 @@ function room(number,requestId){
       if(owner){
         card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>room(number)),'secondary')));
       }else{
-        const who=select([['','Choose a staff member'],...board.cleaners.map(n=>[n,n])],'');
+        const who=select([['','Select your name'],...board.cleaners.map(n=>[n,n])],'');
         const claim=btn('Claim request',()=>save(endpoint+'/claim',{assignee:who.value},()=>room(number,m.id)),'primary');
         who.addEventListener('change',()=>{claim.disabled=!who.value});claim.disabled=true;
-        card.append(el('p','Claim the request, then mark it complete after the work is done.','help'),field('Staff member',who),group(claim));
+        card.append(el('p','Claim the request, then mark it complete after the work is done.','help'),field('Your name',who),group(claim));
       }
       p.append(card);
       if(requestId===m.id)requestAnimationFrame(()=>{heading.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})});
@@ -236,7 +236,10 @@ function guest(number){
     const r=chosenRoom();if(!r)return;
     const message=a.value.trim();
     if(!message){notice(p,'Enter a guest message.',true);return;}
-    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied'},()=>room(r.number));
+    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied'},()=>{
+      $('#dialog').close();
+      $('#guest').focus({preventScroll:true});
+    });
   });
   p.append(guide,form);update();
 }
