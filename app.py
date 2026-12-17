@@ -256,7 +256,7 @@ def review(db,sid,ident,b):
         raise Problem(422,"Add a staff note or choose Dismiss.")
     db.execute("UPDATE messages SET status=?,reason=NULL WHERE id=?",(status,ident))
 
-ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp")}
+ASSETS={"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp"),"/linden-facade-portrait.webp":("linden-facade-portrait.webp","image/webp")}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,result,kind="application/json"):
@@ -444,3 +444,4 @@ if __name__=="__main__":
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
+

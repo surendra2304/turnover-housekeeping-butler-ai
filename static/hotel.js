@@ -24,10 +24,22 @@ $('#close').onclick=()=>$('#room-detail').close();
 $('#room-detail').addEventListener('close',()=>{selected=null});
 $('#light').onclick=()=>{
   light=!light;
-  $('#scene').dataset.light=light?'evening':'day';
+  $('#scene').dataset.light=$('#property').dataset.light=light?'evening':'day';
   $('#light').setAttribute('aria-pressed',String(light));
   $('#light').lastChild.nodeValue=light?' Daylight view':' Evening view';
 };
+const full=$('#fullscreen'), property=$('#property');
+if(document.fullscreenEnabled&&property.requestFullscreen){
+  full.hidden=false;
+  full.addEventListener('click',async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await property.requestFullscreen()}
+    catch{full.hidden=true}
+  });
+  document.addEventListener('fullscreenchange',()=>{
+    const label=document.fullscreenElement?'Exit full screen':'Enter full screen';
+    full.setAttribute('aria-label',label);full.title=label;
+  });
+}
 function renderDetail(){
   const room=data?.rooms.find(x=>x.number===selected);
   if(!room)return;
@@ -36,7 +48,8 @@ function renderDetail(){
   const review=data.messages.filter(m=>m.room===room.number&&m.status==='review').length;
   const state=node('span',statuses[room.status],'detail-state '+room.status);
   const body=$('#detail-body');
-  body.replaceChildren(state,node('p',room.category+(room.arrival===data.today?' · Arrival today':''),'detail-line'));
+  const beds={King:'King bed',Queen:'Queen bed',Twin:'Two single beds'};
+  body.replaceChildren(state,node('p',(beds[room.category]||room.category)+(room.arrival===data.today?' · Arrival today':''),'detail-line'));
   if(room.guest)body.append(node('p','Guest: '+room.guest,'detail-line'));
   body.append(node('p',clean?(clean.assignee?'Assigned cleaner: '+clean.assignee:'Assigned cleaner: Unassigned'):'No open cleaning assignment.','detail-line'));
   const section=node('section',null,'task-section');section.append(node('h3','Open work'));
@@ -94,3 +107,4 @@ $('#retry').onclick=refresh;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 refresh();
 setInterval(()=>{if(!document.hidden)refresh()},9500);
+

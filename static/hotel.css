@@ -57,3 +57,51 @@ dialog .eyebrow{color:#795332}dialog::backdrop{background:#20130cb2}
 @media(min-width:800px){.scene{width:min(100%,1440px)}}
 @media(max-width:620px){.stage{flex:0;min-height:0}.legend{padding-top:14px}footer{padding-bottom:17px}}
 @media(max-width:375px){.window{min-width:42px}}
+
+/* Full screen: navigation and room key float above one viewport-sized scene. */
+html,body{height:100%;overflow:hidden}
+body{margin:0;min-height:0}
+#property{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100dvh;min-height:0;background:#28170f;overflow:hidden;padding:0}
+#property:fullscreen{height:100%;width:100%;background:#28170f}
+.backdrop{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#301d13}
+.backdrop::before{content:"";position:absolute;inset:-6%;background:center/cover no-repeat url('/linden-facade.webp');filter:blur(19px) brightness(.55) saturate(.89)}
+#property[data-light=evening] .backdrop::before{filter:blur(19px) brightness(.30) saturate(.92)}
+.scene{position:relative;isolation:isolate;width:min(100vw,150dvh);height:auto;aspect-ratio:3/2;border-radius:0;overflow:hidden;flex:none}
+.hotel-photo{object-fit:fill}
+.property-top,.property-bottom{position:absolute;left:0;right:0;z-index:2;pointer-events:none;color:#fff1dc}
+.property-top{top:0;padding:calc(9px + env(safe-area-inset-top,0px)) clamp(10px,3vw,30px) 16px;background:linear-gradient(#20120fdd,#20120f78 60%,transparent)}
+.property-top nav{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.view-controls{display:flex;gap:6px;align-items:center}
+.glass{pointer-events:auto;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:44px;border-radius:22px;border:1px solid #c49a7177;padding:5px 11px;background:#27180fdf;color:#fff0d5;font:650 12px/1.15 system-ui,sans-serif;white-space:nowrap;text-decoration:none}
+.glass[hidden]{display:none}.glass:hover{background:#563723}.glass:focus-visible{outline-color:#ffe3aa}
+.glass svg{width:16px;height:16px;flex:none}.glass span{font-size:16px}
+.property-top h1{font:500 clamp(29px,5vw,55px)/.99 Georgia,serif;letter-spacing:-.045em;text-align:center;margin:8px 0 0;text-shadow:0 2px 9px #100a07}
+.property-bottom{bottom:0;padding:16px 10px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#20120fbb 28%,#20120ff4);text-align:center}
+.property-tip{font:600 13px/1.28 system-ui,sans-serif;text-shadow:0 1px 4px #100a07}
+.property-bottom .legend{padding:6px 0;gap:2px 11px}.property-bottom .legend li{color:#f1dfcc;font-size:11px}
+.property-bottom .view-status{margin:0 auto;padding:0;justify-content:center;max-width:480px;gap:6px}
+.property-bottom .connection{color:#e8ccad;font-size:11px}
+.property-bottom .retry{min-height:30px}
+@media(orientation:portrait){
+  .backdrop::before{background-image:url('/linden-facade-portrait.webp')}
+  .scene{width:min(100vw,66.6667dvh);aspect-ratio:2/3}
+}
+@media(orientation:landscape) and (max-height:480px){
+  .property-top{padding-top:4px;padding-bottom:7px}.property-top h1{display:none}
+  .property-bottom{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 10px}
+  .property-bottom .view-status{margin:0;width:auto}.property-bottom .legend{padding:0}.property-tip{display:none}
+  .glass{min-height:36px}
+}
+@media(max-width:360px){.glass{padding-inline:8px}.view-controls{gap:4px}}
+@media(prefers-reduced-motion:no-preference){.backdrop::before{transition:filter .42s}}
+@media(orientation:portrait){
+  .scene{width:min(100vw,66.6667dvh);aspect-ratio:auto;height:min(100dvh,180vw)}
+  .photo-upper .window{--y:30.0%;height:15%;width:15%}
+  .photo-lower .window{--y:47.6%;height:11.2%;width:12%}
+  .window[data-room="201"]{--x:17.35%}.window[data-room="202"]{--x:39.25%}.window[data-room="203"]{--x:61.35%}.window[data-room="204"]{--x:83.25%}
+  .window[data-room="101"]{--x:13.6%}.window[data-room="102"]{--x:28.1%}.window[data-room="103"]{--x:42.8%}.window[data-room="104"]{--x:57.4%}.window[data-room="105"]{--x:72%}.window[data-room="106"]{--x:86.6%}
+}
+@media(orientation:landscape) and (max-height:400px){
+  .property-top h1{display:none}.scene{width:min(100vw,150dvh)}
+  .window .number{font-size:12px;min-width:30px}
+}
