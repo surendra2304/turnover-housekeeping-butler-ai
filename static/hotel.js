@@ -69,7 +69,9 @@ async function saveRoom(path, payload, resultMessage){
   let result;try{result=await reply.json()}catch{throw Error('Could not read the server response. Check the room before retrying.')}
   if(!reply.ok)throw Error(result.error||'Could not save the change.');
   const receipt=result.submitted_message;delete result.submitted_message;
-  const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests')||path.endsWith('/review'))&&selected===number&&$('#room-detail').open;
+  const claim=path.match(/^\/api\/requests\/(\d+)\/(?:claim|review)$/);
+  const claimedId=claim&&(path.endsWith('/claim')||payload.action==='claim')?claim[1]:null;
+  const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests')||path.endsWith('/review')&&!claimedId)&&selected===number&&$('#room-detail').open;
   if(closeOnSuccess){selected=null;$('#room-detail').close()}
   data=result;etag='';controlsKey='';render();
   if(closeOnSuccess){
@@ -77,7 +79,9 @@ async function saveRoom(path, payload, resultMessage){
    windows.get(number)?.focus({preventScroll:true});
   }else if(selected===number){
    feedback(typeof resultMessage==='function'?resultMessage(receipt):resultMessage);
-   $('#room-feedback').scrollIntoView({block:'nearest'});
+   const claimed=claimedId&&$('#hotel-request-'+claimedId);
+   if(claimed){claimed.open=true;claimed.querySelector('summary')?.focus({preventScroll:true});claimed.scrollIntoView({block:'nearest'});}
+   else $('#room-feedback').scrollIntoView({block:'nearest'});
   }
  }catch(e){if(selected===number){feedback(e instanceof TypeError?'Connection interrupted. Check the room before retrying.':e.message,true);$('#room-feedback').scrollIntoView({block:'nearest'});}}
  finally{saving=false;buttons.forEach(([el,initial])=>el.disabled=initial);panel.removeAttribute('aria-busy');if(selected===number&&controlsKey==='')renderDetail();}
@@ -132,7 +136,9 @@ function renderControls(room,clean,reviewMessages,open){
   const title='Manage: '+items[0].label+(items.length>1?' + '+(items.length-1)+' more':'');
   const owner=items.find(t=>t.assignee)?.assignee,endpoint='/api/requests/'+m.id;
   if(owner){
-   guest.append(disclosure(title,node('p','Claimed by '+owner,'detail-line'),...(items.some(t=>t.kind==='manual')?[node('p','Confirm any unclear details with the guest before completing.','detail-line')]:[]),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true))));
+   const claimed=disclosure(title,node('p','Claimed by '+owner,'detail-line'),...(items.some(t=>t.kind==='manual')?[node('p','Confirm any unclear details with the guest before completing.','detail-line')]:[]),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true)));
+   claimed.id='hotel-request-'+m.id;
+   guest.append(claimed);
   }else{
    const who=node('select'),first=node('option','Select your name');first.value='';who.append(first);
    for(const name of data.cleaners){const option=node('option',name);option.value=name;who.append(option);}

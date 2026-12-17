@@ -249,6 +249,7 @@ function review(id){
   a.rows=3;a.maxLength=300;a.placeholder='What should staff do for this room?';
   const who=select([['','Select your name'],...board.cleaners.map(n=>[n,n])],'');
   const go=action=>save('/api/requests/'+id+'/review',{action,note:a.value,assignee:who.value},()=>{
+    if(action==='claim'){room(m.room,id);return;}
     $('#dialog').close();$('#message-'+id)?.focus({preventScroll:true});
   });
   const claim=btn('Claim request',()=>go('claim'),'primary');
