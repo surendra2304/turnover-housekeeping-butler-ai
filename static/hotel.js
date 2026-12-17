@@ -22,18 +22,19 @@ function openRoom(number){
 }
 $('#close').onclick=()=>$('#room-detail').close();
 $('#room-detail').addEventListener('close',()=>{selected=null;controlsKey='';feedback()});
-const property=$('#property'), scene=$('#scene'), day=$('#day'), night=$('#night'), lightingNote=$('#lighting-note');
+const property=$('#property'), scene=$('#scene'), lightToggle=$('#light-toggle'), lightingNote=$('#lighting-note');
 const nightPicture=$('.facade-night'), nightImage=nightPicture.querySelector('img');
-let lightingIntent=0;
+let lightingBusy=false;
 function setLight(value){
   property.dataset.light=scene.dataset.light=value;
-  day.setAttribute('aria-pressed',String(value==='day'));
-  night.setAttribute('aria-pressed',String(value==='night'));
+  $('#light-label').textContent=value==='day'?'Night view':'Day view';
 }
 function announceLighting(text){lightingNote.textContent=text;lightingNote.hidden=!text}
-day.onclick=()=>{lightingIntent++;setLight('day');announceLighting('')};
-night.onclick=async()=>{
-  const intent=++lightingIntent;
+lightToggle.addEventListener('click',async ()=>{
+  if(lightingBusy)return;
+  if(scene.dataset.light==='night'){setLight('day');announceLighting('');return;}
+  lightingBusy=true;
+  lightToggle.setAttribute('aria-busy','true');
   if(!nightImage.getAttribute('src')){
     const portrait=nightPicture.querySelector('source');
     portrait.srcset=portrait.dataset.srcset;
@@ -43,15 +44,15 @@ night.onclick=async()=>{
   if(!nightImage.complete)announceLighting('Loading night view…');
   try{
     await nightImage.decode();
-    if(intent===lightingIntent){setLight('night');announceLighting('')}
+    setLight('night');announceLighting('');
   }catch{
-    if(intent===lightingIntent){
-      nightImage.removeAttribute('src');nightImage.removeAttribute('srcset');
-      nightPicture.querySelector('source').removeAttribute('srcset');
-      announceLighting('Night view could not load. Tap Night to try again.');
-    }
+    nightImage.removeAttribute('src');nightImage.removeAttribute('srcset');
+    nightPicture.querySelector('source').removeAttribute('srcset');
+    announceLighting('Night view could not load. Tap Night view to try again.');
+  }finally{
+    lightingBusy=false;lightToggle.removeAttribute('aria-busy');
   }
-};
+});
 let saving=false, actionEpoch=0, controlsKey='';
 function feedback(message='', error=false){
  const p=$('#room-feedback');p.textContent=message;p.hidden=!message;p.classList.toggle('error',error);
@@ -113,7 +114,7 @@ function renderControls(room,clean,reviewMessages){
   if(clean.assignee)work.append(actions(mark),disclosure('Change cleaner',field('Cleaner',chosen),actions(assign)));
   else work.append(field('Cleaner',chosen),actions(assign,mark));
  }else if(room.status==='dirty')work.append(node('p','No open cleaning task was found.','detail-line'));
- else work.append(node('p','Ready for the next arrival.','detail-line'));
+ else work.append(node('p','Clean and ready for the next check-in. No cleaner needs to be assigned.','detail-line'));
  if(room.status!=='occupied'){root.replaceChildren(work);return;}
  const guest=node('section',null,'room-section');guest.append(node('h3','Guest requests'));
  for(const m of reviewMessages){
@@ -125,7 +126,15 @@ function renderControls(room,clean,reviewMessages){
  const form=node('form'), box=node('textarea');box.rows=3;box.minLength=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p','Enter what the guest said for this room. Use sample messages only.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message},r=>{
+  if(r?.status==='filed'){
+   const items=(data?.tasks||[]).filter(t=>t.message_id===r.id).map(t=>t.label);
+   if(items.length)return 'Room '+room.number+' · Filed under Open work: '+items.join('; ')+'.';
+   return 'Room '+room.number+' · Saved under Open work.';
+  }
+  if(r?.status==='archived')return 'The guest checked out while the request was being processed. The message is in Request history.';
+  return 'Room '+room.number+' · Needs staff review. Open Review guest message to read the original.';
+ });});
  guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
 }
 

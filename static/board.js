@@ -24,7 +24,7 @@ function render(){
     const rooms=board.rooms.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
     const section=el('section',null,'lane '+key), heading=el('div',null,'lane-head'), h=el('h2',status[key]), count=el('span',rooms.length,'count');
     h.id='group-'+key; section.setAttribute('aria-labelledby',h.id);
-    const label=el('div',null,'lane-title');label.append(h,el('span',{dirty:'Turnover queue',occupied:'Guests in house',ready:'Available for arrival'}[key],'lane-caption'));
+    const label=el('div',null,'lane-title');label.append(el('span',null,'metric-dot '+key),h,el('span',{dirty:'Turnover queue',occupied:'Guests in house',ready:'Clean and waiting for the next guest'}[key],'lane-caption'));
     heading.append(label,count);section.append(heading);
     if(!rooms.length)section.append(el('p','No '+status[key].toLowerCase()+' rooms.','help empty'));
     for(const r of rooms){
@@ -32,21 +32,20 @@ function render(){
       const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
       const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
       const priority=r.status==='dirty'&&r.arrival===board.today;
-      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):'Open';
+      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):r.status==='occupied'?'Manage':'Details';
       const main=el('span',null,'room-data'), title=el('span',null,'room-name');
-      title.append(el('strong','Room '+r.number));
+      const headline=r.status==='dirty'?(clean?.assignee||'Unassigned'):r.status==='occupied'?(r.guest||'Checked in'):'Ready for arrival';
+      title.append(el('strong',headline));
       if(priority)title.append(el('span','Arrival today','arrival'));
       const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
-      main.append(title,el('span',bedLabel(r.category)+' · '+subtitle,'room-meta'));
+      main.append(title,el('span',bedLabel(r.category),'room-meta'));
       if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
       const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
-      const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
-      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.45');
-      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M6 20h12M8 20V5h8v15m-2.4-7h.1');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
-      svg.append(path);pictogram.append(svg);
-      const cta=el('span',action,'room-action');
-      b.append(pictogram,main,cta);
+      const number=el('span',r.number,'room-number');number.setAttribute('aria-hidden','true');
+      const cta=el('span',action,'room-action'), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','m6 4 4 4-4 4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+      svg.append(path);cta.append(svg);b.append(number,main,cta);
       b.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
       if(highlighted===r.number)b.classList.add('updated');
       section.append(b);
@@ -117,6 +116,30 @@ async function load(){
   finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
 function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
+function showGuestReceipt(where,receipt){
+  const m=board.messages.find(x=>x.id===receipt.id);if(!m)return;
+  const archived=receipt.status==='archived'||receipt.status==='dismissed';
+  const label=receipt.status==='filed'?'Filed':receipt.status==='review'?'Needs staff review':archived?'Archived':'Saved';
+  const card=el('section',null,'guest-receipt'+(receipt.status==='review'?' receipt-review':''));
+  const title=el('h3','Room '+m.room+' · '+label);title.tabIndex=-1;
+  card.append(title);
+  if(receipt.status==='filed'){
+    const items=board.tasks.filter(t=>t.message_id===m.id);const list=el('ul');
+    for(const item of items)list.append(el('li',item.label));card.append(list);
+  }else{
+    card.append(el('p',archived?'The original is saved in Request history.':'The original message is saved. Staff can review it in Guest requests.'));
+  }
+  const open=btn(archived?'View request history':'View guest requests',()=>{
+    const details=archived?$('#history details'):document.getElementById('message-'+m.id)?.closest('details');
+    if(details)details.open=true;
+    $('#dialog').close();requestAnimationFrame(()=>{
+      const target=document.getElementById('message-'+m.id)||$('#guest');
+      target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+    });
+  },'secondary');
+  card.setAttribute('aria-label','Guest request saved');card.append(open);
+  where.querySelector('.dialog-head')?.after(card);title.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});
+}
 async function save(path,body,finish){
   if(busy)return;busy=true;actionEpoch++;
   const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')].map(x=>[x,x.disabled]);
@@ -129,7 +152,7 @@ async function save(path,body,finish){
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
     const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):'Saved.';
-    if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
+    if($('#dialog').open){if(receipt)showGuestReceipt($('#drawer'),receipt);else notice($('#drawer'),feedback);}else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
   finally{busy=false;controls.forEach(([x,wasDisabled])=>x.disabled=wasDisabled)}
@@ -158,7 +181,7 @@ function room(number){
       const clean=btn('Mark cleaned',()=>go('clean'),'secondary');
       work.append(field('Cleaner',chosen),group(assign,clean));
     }
-  }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'));
+  }else work.append(el('h3','Ready for arrival'),el('p','Clean and waiting for the next guest.','help'));
   p.append(work);
   if(r.status!=='occupied'){p.append(el('p','Only occupied rooms can receive guest requests.','help'));return;}
   p.append(el('h3','Guest requests & notes'));
@@ -198,7 +221,8 @@ async function syncShift(){
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
-$('#guest').onclick=()=>guest(104);
+$('#guest').onclick=()=>guest();
+$('#board-mode').textContent=shiftKey?'Shared shift':publicBoard?'Shared demo':'Practice board';
 const hotelUrl=new URL('/hotel',location.href);
 if(!publicBoard)hotelUrl.searchParams.set('practice','1');
 if(shiftKey)hotelUrl.hash=new URLSearchParams({shift:shiftKey}).toString();
