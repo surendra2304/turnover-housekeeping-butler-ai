@@ -120,10 +120,10 @@ body{margin:0;min-height:0}
 .backdrop{background:radial-gradient(ellipse at 50% 18%,#8c9b9e,#52463d 58%,#2e251f)}
 #property[data-light=night] .backdrop{background:radial-gradient(ellipse at 50% 10%,#263c56,#1c252e 52%,#121617)}
 .facade-image,.facade-shade{position:absolute;inset:0;pointer-events:none}
+.facade-night{opacity:0}.facade-night img:not([src]){visibility:hidden}
+.scene[data-light=night] .facade-night{opacity:1}
+.scene[data-light=night] .facade-day{opacity:0}
 .facade-shade{background:linear-gradient(to bottom,#19191321,transparent 23%,transparent 75%,#1d150d33)}
-.scene[data-light=day] .hotel-photo{filter:brightness(1.55) saturate(.74) contrast(.90) sepia(.13)}
-.facade-shade::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#adcbe756,transparent 60%,#eed5a125);opacity:0}
-.scene[data-light=day] .facade-shade::before{opacity:1}
 .property-top{padding-bottom:30px;background:linear-gradient(#151d20df,#151d206b 57%,transparent)}
 .property-top nav{width:min(100%,1440px);margin-inline:auto}
 .property-name{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;text-align:center}
@@ -151,7 +151,7 @@ body{margin:0;min-height:0}
  .light-switch .glass{min-height:35px}
 }
 @media(prefers-reduced-motion:no-preference){
- .facade-shade::before{transition:opacity .42s ease}
+ .facade-image{transition:opacity .46s ease}
  .facade-image .hotel-photo{animation:arrive .76s cubic-bezier(.23,.61,.36,1) both}
  @keyframes arrive{from{scale:1.032;opacity:.56}to{scale:1;opacity:1}}
  .window .number{transition:background .18s,color .18s,transform .18s}
