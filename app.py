@@ -317,6 +317,8 @@ def guest_request(sid,num,b):
     with db_open(write=True) as db:
         vacant=room(db,sid,num)["status"]!="occupied"
         if vacant!=pre_arrival:
+            if "pre_arrival" not in b:
+                raise Problem(409,"Only occupied rooms can receive guest requests.")
             raise Problem(409,"The room status changed. Reopen the request form and try again.")
         ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?) RETURNING id",(sid,num,raw,"Saved before AI processing.")).fetchone()["id"]
         threshold=dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=1)
