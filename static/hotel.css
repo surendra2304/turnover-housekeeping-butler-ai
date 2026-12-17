@@ -175,29 +175,15 @@ body{margin:0;min-height:0}
 .light-toggle #light-label{font-size:12px}
 #property[data-light=day] .light-sun,#property[data-light=night] .light-moon{display:none}
 
-/* Reuse only the daytime cornice geometry over the original night photograph.
-   Keep each stone fully opaque; feather only in the plain margins to avoid doubled edges. */
-.scene[data-light=night] .facade-day{
-  opacity:1;
-  z-index:0;
-  mask-image:linear-gradient(to bottom,transparent 14.8%,#000 15.6%,#000 21.2%,transparent 21.7%);
-}
-.scene[data-light=night] .facade-night{z-index:-1}
-.scene[data-light=night] .facade-day .hotel-photo{filter:brightness(.69) saturate(.87) sepia(.05)}
+/* One neighboring stone replaces the split portrait dentil in each photo.
+   It fades with the photo that supplies its own lighting. */
 @media(orientation:portrait){
-  .scene[data-light=night] .facade-day{
-    mask-image:linear-gradient(to bottom,transparent 20.2%,#000 21.15%,#000 29.3%,transparent 29.7%);
-  }
-}
-
-/* Replace the split portrait dentil above 202 with its immediate left neighbor.
-   Same texture and vertical alignment; the rest of the photograph is untouched. */
-@media(orientation:portrait){
-  .facade-day::after{
+  .facade-day::after,.facade-night::after{
     content:"";position:absolute;inset:0;pointer-events:none;
-    background:url('/linden-day-portrait.webp') center/100% 100% no-repeat;
+    background-position:center;background-size:100% 100%;background-repeat:no-repeat;
     translate:5.05% 0;
     clip-path:inset(23.05% 61.6% 74.25% 32.85%);
   }
-  .scene[data-light=night] .facade-day::after{filter:brightness(.69) saturate(.87) sepia(.05)}
+  .facade-day::after{background-image:url('/linden-day-portrait.webp')}
+  .facade-night::after{background-image:url('/linden-night-portrait.webp')}
 }

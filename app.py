@@ -627,6 +627,20 @@ def arm_benchmark():
         return
     threading.Thread(target=run_provider_benchmark,args=(tag,),daemon=True).start()
 
+def clear_shared_guest_history_once():
+    """Owner-approved Dec 17 reset; never erase future requests on restart."""
+    sid="public-demo"
+    key="2026-12-17-owner-clear-guest-history"
+    with db_open(write=True) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS maintenance_actions (id TEXT PRIMARY KEY)")
+        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
+            return None
+        tasks=db.execute("DELETE FROM tasks WHERE sid=? AND message_id IS NOT NULL AND kind<>'cleaning'",(sid,)).rowcount
+        messages=db.execute("DELETE FROM messages WHERE sid=?",(sid,)).rowcount
+        db.execute("INSERT INTO board_versions VALUES(?,1) ON CONFLICT(sid) DO UPDATE SET revision=board_versions.revision+1",(sid,))
+        return {"messages":messages,"guest_tasks":tasks}
+
+
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -649,6 +663,9 @@ if __name__=="__main__":
             marked=db.execute("SELECT to_regclass('board_imports') IS NOT NULL AS present").fetchone()["present"]
             if not marked or not db.execute("SELECT 1 FROM board_imports WHERE sid=?",("public-demo",)).fetchone():
                 raise SystemExit("The shared board snapshot has not been imported.")
+    cleared=clear_shared_guest_history_once()
+    if cleared is not None:
+        print("shared_guest_history_reset="+json.dumps(cleared),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
