@@ -158,6 +158,19 @@ class BoardTests(unittest.TestCase):
         self.assertIsNone(app.extract({"review":False,"items":[{"kind":"amenity","quote":"ten extra towels"}]},"May I have towels?")[0])
 
 
+    def test_guest_message_accepts_one_or_two_characters_but_not_blank(self):
+        path="/api/rooms/104/requests"
+        with patch.object(app,"classify",return_value=(None,"Staff review")) as classify:
+            for message in ("", "   ", "x"*601):
+                self.assertEqual(self.call(path,{"message":message})[0],422)
+            for message in ("?", "Hi"):
+                code,result=self.call(path,{"message":message})
+                self.assertEqual(code,200)
+                self.assertEqual(result["submitted_message"]["status"],"review")
+            self.assertEqual(classify.call_count,2)
+        _,board=self.call("/api/board")
+        self.assertEqual({m["original"] for m in board["messages"]},{"?", "Hi"})
+
     def test_vacant_rooms_cannot_receive_requests(self):
         with patch.object(app,"classify") as classifier:
             for number in (102,103):

@@ -234,7 +234,9 @@ function guest(number){
   form.addEventListener('submit',ev=>{
     ev.preventDefault();
     const r=chosenRoom();if(!r)return;
-    save('/api/rooms/'+r.number+'/requests',{message:a.value,pre_arrival:r.status!=='occupied'},()=>room(r.number));
+    const message=a.value.trim();
+    if(!message){notice(p,'Enter a guest message.',true);return;}
+    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied'},()=>room(r.number));
   });
   p.append(guide,form);update();
 }

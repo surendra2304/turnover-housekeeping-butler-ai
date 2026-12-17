@@ -135,10 +135,10 @@ function renderControls(room,clean,reviewMessages,open){
    guest.append(disclosure(title,field('Staff member',who),actions(claim)));
   }
  }
- const form=node('form'), box=node('textarea');box.rows=3;box.minLength=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
+ const form=node('form'), box=node('textarea');box.rows=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Guest request filed under Open work.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
  guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
 }
 

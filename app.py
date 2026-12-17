@@ -308,8 +308,8 @@ def classify(raw, settings=None, diagnostics=None):
 
 def guest_request(sid,num,b):
     raw=b.get("message")
-    if not isinstance(raw,str) or not 3<=len(raw.strip())<=600:
-        raise Problem(422,"Enter a guest message of 3–600 characters.")
+    if not isinstance(raw,str) or not 1<=len(raw.strip())<=600:
+        raise Problem(422,"Enter a nonblank guest message of up to 600 characters.")
     raw=raw.strip()
     pre_arrival=b.get("pre_arrival",False)
     if not isinstance(pre_arrival,bool):
