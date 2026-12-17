@@ -17,32 +17,14 @@ const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 
-let roomFilter=window.matchMedia('(min-width: 900px)').matches?'all':'dirty';
-function applyRoomFilter(animate=false){
-  const content=$('#content');
-  content.dataset.filter=roomFilter;
-  document.querySelectorAll('[data-room-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.roomFilter===roomFilter)));
-  content.querySelectorAll('.lane').forEach(lane=>{
-    lane.hidden=roomFilter!=='all'&&!lane.classList.contains(roomFilter);
-  });
-  const visible=content.querySelector('.room-groups');
-  if(animate&&visible&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    visible.animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.22,.61,.36,1)'});
-}
-document.querySelectorAll('[data-room-filter]').forEach(button=>button.addEventListener('click',()=>{
-  if(roomFilter!==button.dataset.roomFilter){roomFilter=button.dataset.roomFilter;applyRoomFilter(true);}
-}));
-
 function render(){
   const active=document.activeElement?.id;
   const grid=el('div',null,'room-groups');
   for(const key of ['dirty','occupied','ready']){
     const rooms=board.rooms.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
-    const section=el('section',null,'lane '+key), heading=el('div',null,'lane-head'), h=el('h2',status[key]), count=el('span',rooms.length,'count');
-    h.id='group-'+key; section.setAttribute('aria-labelledby',h.id);
-    const label=el('div',null,'lane-title');label.append(el('span',null,'metric-dot '+key),h,el('span',{dirty:'Turnover queue',occupied:'Guests in house',ready:'Clean and waiting for the next guest'}[key],'lane-caption'));
-    heading.append(label,count);section.append(heading);
-    if(!rooms.length)section.append(el('p','No '+status[key].toLowerCase()+' rooms.','help empty'));
+    if(!rooms.length)continue;
+    const section=el('section',null,'room-run '+key);
+    section.setAttribute('aria-label',status[key]);
     for(const r of rooms){
       const clean=tasks(r.number).find(t=>t.kind==='cleaning');
       const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
@@ -58,10 +40,12 @@ function render(){
       if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
       const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
       const number=el('span',r.number,'room-number');number.setAttribute('aria-hidden','true');
+      const pill=el('span',null,'directory-status '+key);
+      pill.append(el('i',null,'metric-dot '+key),el('span',status[key]));
       const cta=el('span',action,'room-action'), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('aria-hidden','true');
       const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','m6 4 4 4-4 4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
-      svg.append(path);cta.append(svg);b.append(number,main,cta);
+      svg.append(path);cta.append(svg);b.append(number,main,pill,cta);
       b.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
       if(highlighted===r.number)b.classList.add('updated');
       section.append(b);
@@ -69,11 +53,6 @@ function render(){
     grid.append(section);
   }
   $('#content').replaceChildren(grid);
-  $('.room-links').hidden=false;
-  applyRoomFilter();
-  const totals={dirty:0,occupied:0,ready:0};
-  for(const r of board.rooms)totals[r.status]++;
-  for(const [key,value] of Object.entries(totals))$('#count-'+key).textContent=value;
   $('#room-total').textContent=board.rooms.length+' rooms';
   const date = new Date(board.today+'T12:00:00Z');
   if(Number.isFinite(date.valueOf()))$('#shift-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(date);
@@ -189,11 +168,7 @@ async function save(path,body,finish){
     const result=await request(path,body);const receipt=result.submitted_message||null;
     delete result.submitted_message;board=result;versions=JSON.stringify(board);boardTag=null;
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean|reclean)$/);
-    if(change){
-      highlighted=Number(change[1]);
-      const destination=board.rooms.find(room=>room.number===highlighted)?.status;
-      if(destination&&roomFilter!=='all')roomFilter=destination;
-    }
+    if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
     const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',reclean:'Room '+change[1]+' was sent back for cleaning.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):path.endsWith('/claim')?'Request claimed by '+body.assignee+'.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
     if($('#dialog').open){if(receipt)showGuestReceipt($('#drawer'),receipt);else notice($('#drawer'),feedback);}else toast(feedback);
