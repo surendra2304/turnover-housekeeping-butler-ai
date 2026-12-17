@@ -1,7 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q);
 const bedLabel=value=>value==='Suite'?'':({King:'King bed',Queen:'Queen bed',Twin:'Twin'})[value]||value;
-let board=null, busy=false, highlighted=null, toastTimer, openRoomNumber=null;
+let board=null, busy=false, highlighted=null, toastTimer, openRoomNumber=null, openRequestId=null;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
 const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
@@ -14,6 +14,7 @@ function select(rows,value){const n=el('select');for(const [key,label] of rows){
 async function request(path,body,conditional=false){let r;try{const headers=shiftKey?{'X-Turnover-Shift':shiftKey}:(publicBoard?{'X-Turnover-Board':'shared'}:{});if(body!=null)headers['Content-Type']='application/json';if(conditional&&boardTag)headers['If-None-Match']=boardTag;r=await fetch(path,body==null?{headers}:{method:'POST',headers,body:JSON.stringify(body)})}catch{throw Error('Could not connect. Check your connection and try again.')}if(r.status===304&&conditional)return null;if(r.ok&&path==='/api/board')boardTag=r.headers.get('ETag');let b;try{b=await r.json()}catch{throw Error('The server returned an unexpected response.')}if(!r.ok)throw Error(b.error||'Could not finish this action.');return b}
 function notice(where,text,error){let n=where.querySelector('.notice');if(!n){n=el('p',null,'notice');n.setAttribute('role','status');where.append(n)}n.hidden=!text;n.classList.toggle('error',!!error);n.textContent=text}
 const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
+const turnoverNote=t=>t.kind==='other'&&/^(?:cleaning(?: required| needed)?|needs? cleaning|clean(?: the| this)? room|please clean(?: the| this)? room|(?:the )?room needs? cleaning|room cleaning)[.!]?$/i.test(t.label.trim());
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 
@@ -86,10 +87,11 @@ function render(){
     const filed=itemsByMessage.get(m.id)||[];
     if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
     const pendingReview=m.status==='review', outstanding=m.status==='filed'&&filed.some(t=>!t.done);
-    const name=pendingReview?'Review':outstanding?'Manage request':'View record';
-    const control=btn(name,()=>pendingReview?review(m.id):outstanding?room(m.room,m.id):requestRecord(m.id),'secondary');
+    const turnover=outstanding&&board.rooms.some(r=>r.number===m.room&&r.status==='dirty')&&filed.filter(t=>!t.done).every(turnoverNote);
+    const name=pendingReview?'Review':turnover?'Open cleaning task':outstanding?'Manage request':'View record';
+    const control=btn(name,()=>pendingReview?review(m.id):turnover?room(m.room):outstanding?room(m.room,m.id):requestRecord(m.id),'secondary');
     control.id='message-'+m.id;
-    control.setAttribute('aria-label',(pendingReview?'Review guest message for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
+    control.setAttribute('aria-label',(pendingReview?'Review guest message for room ':turnover?'Open cleaning task for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
     line.append(text,control);return line;
   }
   const inbox=$('#messages'),expanded=inbox.querySelector('details')?.open||false;
@@ -119,7 +121,7 @@ async function load(){
   catch(e){notice($('main'),e.message,true);if(!board)$('#content').replaceChildren(btn('Could not load rooms. Try again',load))}
   finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
-function drawer(title){openRoomNumber=null;const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
+function drawer(title){openRoomNumber=null;openRequestId=null;const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
 function requestRecord(id){
   const m=board.messages.find(x=>x.id===id);if(!m)return;
   const p=drawer('Room '+m.room+' · Request record');
@@ -151,8 +153,11 @@ async function save(path,body,finish){
   finally{busy=false;controls.forEach(([x,wasDisabled])=>x.disabled=wasDisabled)}
 }
 function room(number,requestId){
-  const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
-  openRoomNumber=number;
+  const r=board.rooms.find(r=>r.number===number);
+  const focused=tasks(number).filter(t=>t.message_id===requestId);
+  const requestOnly=r.status==='dirty'&&requestId!=null&&!(focused.length&&focused.every(turnoverNote));
+  const p=drawer((requestOnly?'Guest request · Room ':'Room ')+number),base='/api/rooms/'+number;
+  openRoomNumber=number;openRequestId=requestId??null;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
   const roomDetails=[bedLabel(r.category),r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · ');
@@ -182,11 +187,12 @@ function room(number,requestId){
     }
   }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'),
     group(btn('Check in',()=>go('checkin'),'primary')));
-  p.append(work);
-  p.append(el('h3','Guest requests & notes'));
+  if(!requestOnly)p.append(work);
+  if(r.status==='dirty'&&!requestOnly)return;
+  if(!requestOnly)p.append(el('h3','Guest requests & notes'));
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
   if(ns.length){
-    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed')){
+    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed'&&(!requestOnly||m.id===requestId))){
       const items=ns.filter(t=>t.message_id===m.id);if(!items.length)continue;
       const card=el('section',null,'work-step'),heading=el('h3','Guest request');heading.tabIndex=-1;
       const list=el('ul',null,'notes'),owner=items.find(t=>t.assignee)?.assignee;
@@ -204,7 +210,9 @@ function room(number,requestId){
       p.append(card);
       if(requestId===m.id)requestAnimationFrame(()=>{heading.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})});
     }
-  }else p.append(el('p','No open guest requests.','help'));
+  }
+  if(requestOnly){if(!ns.some(t=>t.message_id===requestId))p.append(el('p','This request is no longer open.','help'));return;}
+  if(!ns.length)p.append(el('p','No open guest requests.','help'));
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
   p.append(group(btn('Guest request',()=>guest(number))));
 }
@@ -252,7 +260,7 @@ async function syncShift(){
       board=data;versions=v;render();notice($('main'),'');
       if(changed){
         const d=$('#dialog'), oldFocus=document.activeElement, scroll=d.scrollTop;
-        room(number);
+        room(number,openRequestId);
         d.scrollTop=scroll;
         if(oldFocus&&!oldFocus.isConnected){
           const heading=$('#dialog-title');

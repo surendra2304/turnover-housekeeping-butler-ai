@@ -136,6 +136,7 @@ function renderControls(room,clean,reviewMessages,open){
   work.append(node('p','Clean and ready for the next check-in.','detail-line'));
   work.append(actions(button('Check in',()=>go('checkin',{},'Room '+room.number+' is now occupied.'),true)));
  }
+ if(room.status==='dirty'){root.replaceChildren(work);return;}
  const preArrival=room.status!=='occupied';
  const guest=node('section',null,'room-section');guest.append(node('h3','Guest requests'));
  for(const m of reviewMessages){
@@ -179,6 +180,7 @@ function renderDetail(){
   const roomDetails=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
   if(roomDetails)body.append(node('p',roomDetails,'detail-line'));
   body.append(node('p',clean?(clean.assignee?'Assigned cleaner: '+clean.assignee:'Assigned cleaner: Unassigned'):'No open cleaning assignment.','detail-line'));
+  if(room.status==='dirty'){renderControls(room,clean,pending,open);return;}
   const section=node('section',null,'task-section');section.append(node('h3','Open work'));
   if(open.length){
     const list=node('ul');
