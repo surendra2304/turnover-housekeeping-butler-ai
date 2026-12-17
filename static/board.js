@@ -188,7 +188,12 @@ function room(number,requestId){
     }
   }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'),
     group(btn('Check in',()=>go('checkin'),'primary')));
-  if(!requestOnly){p.append(work);return;}
+  if(!requestOnly){
+    p.append(work);
+    if(r.status==='occupied')p.append(group(btn('Log guest request',()=>guest(number))));
+    else if(r.status==='ready'&&r.arrival===board.today)p.append(group(btn('Log pre-arrival request',()=>guest(number))));
+    return;
+  }
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
   if(ns.length){
     for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed'&&m.id===requestId)){
