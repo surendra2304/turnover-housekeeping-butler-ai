@@ -23,3 +23,37 @@ dialog{width:min(470px,calc(100% - 24px));max-height:85dvh;padding:19px;border:1
 @media(max-width:620px){.intro{align-items:center}.intro h1{font-size:39px}.scene{border-radius:12px}dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:359px){main{padding-inline:9px}.intro{gap:6px}.intro h1{font-size:33px}.number{gap:3px;padding-inline:3px}.indicator{width:6px;height:6px}}
 @media(prefers-reduced-motion:no-preference){.hotel-photo,.pane,.number{transition:filter .42s,opacity .33s,background .28s,box-shadow .28s}.window.changed .number{animation:settle .65s ease-out}@keyframes settle{from{box-shadow:0 0 0 3px #ffe4a5}to{box-shadow:0 2px 4px #17201775}}dialog[open]{animation:enter .18s ease-out}@keyframes enter{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}}
+
+
+/* A separate, full-bleed property view; the work board keeps its green palette. */
+:root{--paper:#20150f;--ink:#f8ecda;--muted:#e2cbb4;--green:#583723;--line:#73513a}
+body{min-height:100dvh;display:flex;flex-direction:column}
+.mast{background:#24160f;border-bottom:1px solid #5e3c2b}
+.mast>div{max-width:1440px}
+.mast a{color:#f8e4cc}.mast a:focus-visible{outline-color:#ffdf9e}.mast span{color:#eacaa4}
+main{max-width:none;width:100%;flex:1;display:flex;flex-direction:column;padding:0;background:radial-gradient(ellipse at 50% 42%,#4b2e20,#2b1a12 72%,#21150f)}
+.intro{width:min(100%,1440px);padding:22px clamp(16px,4vw,40px) 0;margin:0 auto 10px;align-items:center}
+.eyebrow{color:#e5b986}.intro h1{color:#fff2dc}.sub{color:#e0c4ab;max-width:47ch}
+.utility{border-color:#916743;background:#382317;color:#fae7d1;white-space:nowrap}.utility:hover{background:#503521}
+.utility:focus-visible{outline-color:#efd09a}
+.view-status{width:min(100%,1440px);margin:0 auto;display:flex;gap:8px;align-items:center;padding:0 clamp(16px,4vw,40px) 9px}
+.connection{margin:0;font-size:12px}.retry{margin:0}
+.stage{flex:1;display:grid;place-items:center;background:#2a1b14;border-block:1px solid #65442e;min-height:0}
+.scene{width:min(100%,1440px);border:0;border-radius:0;background:#40291e}
+.hotel-photo{object-fit:contain}
+@media(min-width:800px){.scene{width:min(100%,1440px,max(880px,calc((100dvh - 188px)*1.5)))}}
+.photo-upper .window{--y:21.5%;height:21.3%;width:12%}.photo-lower .window{--y:45.3%;height:22%;width:12%}
+.window[data-room="201"]{--x:26%}.window[data-room="202"]{--x:42.55%}.window[data-room="203"]{--x:59.1%}.window[data-room="204"]{--x:75.7%}
+.window[data-room="101"]{--x:16.85%}.window[data-room="102"]{--x:30.7%}.window[data-room="103"]{--x:44%}.window[data-room="104"]{--x:56.65%}.window[data-room="105"]{--x:70%}.window[data-room="106"]{--x:83.9%}
+.photo-floor .pane{inset:10% 15% 14%;border-radius:1px}
+.number{border-color:#d5ad74;border-radius:4px;background:linear-gradient(#4b2d1b,#29190f);color:#fff0d2;box-shadow:0 2px 7px #1d100daa}
+.window:hover .number{background:#ffe7b7;color:#392419}
+.legend{margin:0;padding:11px 12px 5px}
+footer{text-align:center;margin:0;padding:3px 12px 12px}
+dialog{--ink:#301e14;--muted:#665040;--line:#deccbb;background:#fff9ee;border-color:#dec5a9;box-shadow:0 16px 48px #24120d80}
+dialog .eyebrow{color:#795332}dialog::backdrop{background:#20130cb2}
+@media(max-width:620px){.intro{padding-top:18px}.intro h1{font-size:clamp(33px,9vw,48px)}.utility{padding-inline:8px;font-size:12px}.utility span{margin-right:2px}.stage{min-height:clamp(290px,57dvh,550px)}.scene{border-radius:0}}
+@media(max-width:359px){.intro,.view-status{padding-inline:12px}.intro{gap:7px}.sub{font-size:12px}}
+@media(min-width:800px){.scene{width:min(100%,1440px)}}
+@media(max-width:620px){.stage{flex:0;min-height:0}.legend{padding-top:14px}footer{padding-bottom:17px}}
+@media(max-width:375px){.window{min-width:42px}}

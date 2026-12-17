@@ -53,19 +53,44 @@ function render(){
     grid.append(section);
   }
   $('#content').replaceChildren(grid);
-  const messages=el('div',null,'message-list'), waiting=pending().length;
-  const reviewLink=$('#review-link');reviewLink.hidden=!waiting;reviewLink.textContent=waiting+' '+(waiting===1?'request':'requests')+' to review';
-  $('#inbox-summary').textContent=board.messages.length?(waiting?waiting+' need staff review.':'No messages need review.'):'No requests yet. Try sending a sample guest message.';
-  for(const m of [...board.messages].sort((a,b)=>Number(b.status==='review')-Number(a.status==='review')||b.id-a.id)){
-    const line=el('article',null,'message'), text=el('div',null,'message-copy');
+  const waiting=pending().length, itemsByMessage=new Map();
+  for(const item of board.tasks){
+    if(item.message_id==null)continue;
+    if(!itemsByMessage.has(item.message_id))itemsByMessage.set(item.message_id,[]);
+    itemsByMessage.get(item.message_id).push(item);
+  }
+  const order=(a,b)=>Number(b.status==='review')-Number(a.status==='review')||a.id-b.id;
+  const current=[], past=[];
+  for(const m of board.messages){
+    const items=itemsByMessage.get(m.id)||[];
+    const isOpen=m.status==='review'||(m.status==='filed'&&items.some(t=>!t.done));
+    (isOpen?current:past).push(m);
+  }
+  current.sort(order);past.sort((a,b)=>b.id-a.id);
+  $('#inbox-summary').textContent=waiting
+    ?waiting+(waiting===1?' needs staff review':' need staff review')+(current.length>waiting?' · '+(current.length-waiting)+' filed':'')
+    :current.length?current.length+(current.length===1?' filed request':' filed requests')
+    :'No open requests. Use Log request to try a sample.';
+  function row(m){
+    const line=el('article',null,'message'+(m.status==='review'?' review-needed':'')), text=el('div',null,'message-copy');
     const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed'};
     text.append(el('span','Room '+m.room+' · '+(labels[m.status]||m.status),'message-label'),el('p',m.original));
-    const filed=board.tasks.filter(t=>t.message_id===m.id);
+    const filed=itemsByMessage.get(m.id)||[];
     if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
     const control=btn(m.status==='review'?'Review':'Open room',()=>m.status==='review'?review(m.id):room(m.room),'secondary');
-    control.id='message-'+m.id; control.setAttribute('aria-label',(m.status==='review'?'Review guest message for room ':'Open room ')+m.room);line.append(text,control);messages.append(line);
+    control.id='message-'+m.id;control.setAttribute('aria-label',(m.status==='review'?'Review guest message for room ':'Open room ')+m.room);
+    line.append(text,control);return line;
   }
-  $('#messages').replaceChildren(messages);
+  const inbox=$('#messages'),expanded=inbox.querySelector('details')?.open||false;
+  const preview=el('div',null,'message-list');
+  preview.append(...current.slice(0,2).map(row));
+  if(current.length>2){
+    const more=el('details',null,'inbox-more');more.open=expanded;const summary=el('summary','View '+(current.length-2)+' more open '+(current.length===3?'request':'requests'));summary.id='inbox-more-toggle';
+    more.append(summary,...current.slice(2).map(row));preview.append(more);
+  }
+  inbox.replaceChildren(preview);
+  $('#history').hidden=!past.length;$('#history-toggle').textContent='Request history ('+past.length+')';
+  $('#history-rows').replaceChildren(...past.map(row));
   if(active&&document.activeElement===document.body)document.getElementById(active)?.focus({preventScroll:true});
   highlighted=null;
 }
@@ -128,11 +153,11 @@ function room(number){
 }
 function guest(number){
   if(!board)return;
-  const p=drawer('Guest request'),form=el('form'),n=select(board.rooms.map(r=>[r.number,'Room '+r.number]),number),a=el('textarea'),go=btn('Send request',()=>{},'primary');
+  const p=drawer('Log guest request'),form=el('form'),n=select(board.rooms.map(r=>[r.number,'Room '+r.number]),number),a=el('textarea'),go=btn('Send request',()=>{},'primary');
   a.rows=4;a.maxLength=600;a.required=true;a.placeholder='Could I have extra towels? Please skip cleaning today.';go.type='submit';
   form.append(field('Room',n),field('Guest message',a),group(go));
   form.addEventListener('submit',ev=>{ev.preventDefault();save('/api/rooms/'+n.value+'/requests',{message:a.value},()=>room(Number(n.value)))});
-  p.append(el('p','Try a guest message for a sample room. Staff can review anything the AI cannot safely interpret.','help'),form);
+  p.append(el('p','Choose the room and enter the guest’s words. This demo simulates the guest message here; it is not a separate guest portal.','help'),form);
 }
 function review(id){
   const m=board.messages.find(x=>x.id===id),p=drawer('Review room '+m.room),a=el('textarea');
@@ -161,3 +186,4 @@ load().then(()=>{
  const selectedRoom=new URLSearchParams(location.search).get('room');
  if(/^\d{3}$/.test(selectedRoom||'')&&board?.rooms.some(r=>r.number===Number(selectedRoom)))room(Number(selectedRoom));
 });
+

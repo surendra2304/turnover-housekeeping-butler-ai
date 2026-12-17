@@ -36,3 +36,17 @@ main{padding-top:28px}.intro{padding-bottom:12px;margin-bottom:14px;border:0;ali
 .hotel-link{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:4px;color:#f6fff4;font-weight:650;font-size:13px;text-decoration:none}.hotel-link:hover{text-decoration:underline}.hotel-link:focus-visible{outline-color:#a8e1c6}.hotel-link span{color:#b4d8c3}
 
 .work-step{margin:12px 0 18px;padding:12px;border:1px solid #d3e0d5;border-radius:10px;background:#f5f8f4}.work-step h3{font-size:16px}.work-step .help{margin-top:3px}.work-step .actions:last-child{margin-bottom:0}.reassign summary{cursor:pointer;color:#24523d;font-weight:660;min-height:38px;padding-top:7px}.review-link{display:inline-flex;align-items:center;min-height:44px;margin:0 0 9px;padding:2px 12px;border-radius:8px;background:#f7ead7;color:#694210;font-size:13px;font-weight:700}.review-link[hidden]{display:none}.message-results{margin:6px 0;padding-left:17px;color:#315b47;font-size:13px}
+
+
+/* Open requests stay above the room groups; closed history stays below. */
+.messages{margin:0 0 18px;padding:13px 15px;border-color:#d3e2d8;box-shadow:0 2px 7px #18382e06}
+.inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.inbox-head .help{margin-top:3px}
+.inbox-head .guest{background:#254439;color:#fff;border-color:#254439;min-height:44px}
+.inbox-head .guest:hover{background:#345b48}
+.inbox-head .guest:disabled{opacity:.6}
+.messages .message{border-bottom:0;border-top:1px solid #e4ebe5;margin-top:8px;padding:9px 0 2px}
+.messages .review-needed .message-label{color:#794a12}
+.inbox-more summary,#history-toggle{font-size:13px;font-weight:700;color:var(--green);cursor:pointer;padding:12px 0 4px;min-height:36px}
+#history{margin-top:20px;border-top:1px solid var(--line)}
+@media(max-width:360px){.messages{padding:10px 11px}.inbox-head{gap:7px}.inbox-head .guest{padding-inline:9px}}
