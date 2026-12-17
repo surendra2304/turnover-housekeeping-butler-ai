@@ -17,46 +17,74 @@ const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 
+function roomCard(r){
+  const key=r.status, clean=tasks(r.number).find(t=>t.kind==='cleaning');
+  const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
+  const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
+  const priority=(key==='dirty'||key==='ready')&&r.arrival===board.today;
+  const action=key==='dirty'?(clean?.assignee?'Open task':'Assign'):key==='occupied'?'Manage':'Check in';
+  const card=btn('',()=>room(r.number),'room calm-room'+(priority?' priority':''));
+  card.id='room-'+r.number;
+  const top=el('span',null,'card-top'), number=el('span',r.number,'room-number');
+  top.append(number,el('span','F'+Math.floor(r.number/100),'floor-tag'));
+  const details=el('span',bedLabel(r.category),'card-category');
+  card.append(top,details);
+  if(priority){
+    const banner=el('span',null,'arrival-banner');
+    banner.append(el('span','Arriving today'),el('small','Priority'));
+    card.append(banner);
+  }
+  const line=el('span',null,'card-line');
+  const label=key==='dirty'?'Turnover cleaning':key==='occupied'?(r.guest||'Guest checked in'):'Ready for check-in';
+  line.append(el('i',null,'metric-dot '+key),el('span',label));
+  card.append(line);
+  if(guestTasks.length||reviewCount)card.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'card-request'));
+  const foot=el('span',null,'card-foot');
+  if(key==='dirty'){
+    const assignee=el('span',null,'assignee');
+    if(clean?.assignee)assignee.append(el('span',clean.assignee.split(/\s+/).slice(0,2).map(n=>n[0]).join(''),'mini-avatar'),el('span',clean.assignee));
+    else assignee.append(el('span','Unassigned'));
+    foot.append(assignee);
+  }
+  foot.append(el('span',action+' ›','card-action'));
+  card.append(foot);
+  card.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),r.guest,priority?'Arrival today':''].filter(Boolean).join(', '));
+  if(highlighted===r.number)card.classList.add('updated');
+  return card;
+}
+function renderRooms(){
+  if(!board)return;
+  const focused=document.activeElement?.id;
+  const query=$('#room-search').value.trim().toLowerCase(), floor=$('#room-floor').value;
+  const grid=el('div',null,'room-groups');
+  const visible=board.rooms.filter(r=>(!floor||Math.floor(r.number/100)===Number(floor))&&(!query||[r.number,r.guest,bedLabel(r.category),status[r.status]].filter(Boolean).join(' ').toLowerCase().includes(query)));
+  for(const key of ['dirty','occupied','ready']){
+    const rooms=visible.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
+    if(!rooms.length)continue;
+    const col=el('section',null,'lane calm-lane '+key), header=el('div',null,'lane-head'), title=el('div',null,'lane-title'), h=el('h3',status[key]);
+    h.id='lane-'+key;col.setAttribute('aria-labelledby',h.id);
+    title.append(el('i',null,'metric-dot '+key),h,el('span',rooms.length,'count'));
+    header.append(title,el('p',{dirty:'Cleaning and inspection',occupied:'Guests currently checked in',ready:'Available for arrivals'}[key],'lane-caption'));
+    col.append(header,...rooms.map(roomCard));grid.append(col);
+  }
+  if(!visible.length){
+    const n=el('div',null,'no-results');
+    n.append(el('p','No rooms match that search.'),btn('Clear filters',()=>{$('#room-search').value='';$('#room-floor').value='';renderRooms();$('#room-search').focus();},'secondary'));
+    $('#content').replaceChildren(n);
+  }else $('#content').replaceChildren(grid);
+  $('#room-total').textContent=(query||floor)?visible.length+' of '+board.rooms.length:'';
+  if(focused&&document.activeElement===document.body)document.getElementById(focused)?.focus({preventScroll:true});
+}
 function render(){
   const active=document.activeElement?.id;
-  const grid=el('div',null,'room-groups');
-  for(const key of ['dirty','occupied','ready']){
-    const rooms=board.rooms.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
-    if(!rooms.length)continue;
-    const section=el('section',null,'room-run '+key);
-    section.setAttribute('aria-label',status[key]);
-    for(const r of rooms){
-      const clean=tasks(r.number).find(t=>t.kind==='cleaning');
-      const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
-      const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
-      const priority=r.status==='dirty'&&r.arrival===board.today;
-      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):r.status==='occupied'?'Manage':'Check in';
-      const main=el('span',null,'room-data'), title=el('span',null,'room-name');
-      const headline=r.status==='dirty'?(clean?.assignee||'Unassigned'):r.status==='occupied'?(r.guest||'Checked in'):'Ready for arrival';
-      title.append(el('strong',headline));
-      if(priority)title.append(el('span','Arrival today','arrival'));
-      const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
-      main.append(title,el('span',bedLabel(r.category),'room-meta'));
-      if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
-      const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
-      const number=el('span',r.number,'room-number');number.setAttribute('aria-hidden','true');
-      const pill=el('span',null,'directory-status '+key);
-      pill.append(el('i',null,'metric-dot '+key),el('span',status[key]));
-      const cta=el('span',action,'room-action'), svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('aria-hidden','true');
-      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','m6 4 4 4-4 4');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
-      svg.append(path);cta.append(svg);b.append(number,main,pill,cta);
-      b.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
-      if(highlighted===r.number)b.classList.add('updated');
-      section.append(b);
-    }
-    grid.append(section);
-  }
-  $('#content').replaceChildren(grid);
-  $('#room-total').textContent=board.rooms.length+' rooms';
+  renderRooms();
+  $('#rail-count').textContent=board.rooms.length;
+  $('#total-rooms').textContent=board.rooms.length;
+  $('#total-dirty').textContent=board.rooms.filter(r=>r.status==='dirty').length;
+  $('#total-ready').textContent=board.rooms.filter(r=>r.status==='ready').length;
+  $('#total-open').textContent=board.tasks.filter(t=>!t.done).length;
   const date = new Date(board.today+'T12:00:00Z');
   if(Number.isFinite(date.valueOf()))$('#shift-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(date);
-
 
   const waiting=pending().length, itemsByMessage=new Map();
   for(const item of board.tasks){
@@ -75,7 +103,7 @@ function render(){
   $('#inbox-summary').textContent=waiting
     ?waiting+(waiting===1?' needs staff review':' need staff review')+(current.length>waiting?' · '+(current.length-waiting)+' filed':'')
     :current.length?current.length+(current.length===1?' filed request':' filed requests')
-    :board.rooms.some(r=>r.status==='occupied')?'No open requests. Use Log request to try a sample.':'No occupied rooms can receive requests right now.';
+    :board.rooms.some(r=>r.status==='occupied')?'No open requests.':'No occupied rooms can receive requests right now.';
   function row(m){
     const line=el('article',null,'message'+(m.status==='review'?' review-needed':'')), text=el('div',null,'message-copy');
     const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived',completed:'Completed'};
@@ -269,6 +297,8 @@ async function syncShift(){
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
+$('#room-search').addEventListener('input',renderRooms);
+$('#room-floor').addEventListener('change',renderRooms);
 $('#guest').onclick=()=>guest();
 $('#board-mode').textContent=shiftKey?'Shared shift':publicBoard?'Shared demo':'Practice board';
 const hotelUrl=new URL('/hotel',location.href);
