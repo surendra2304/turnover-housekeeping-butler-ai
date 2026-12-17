@@ -212,3 +212,18 @@ body{margin:0;min-height:0}
 }
 @media(max-width:360px){.property-top .glass{padding-inline:10px}.number{padding-inline:4px}}
 @media(orientation:landscape) and (max-height:400px){.property-tip{display:none}}
+
+/* Lighting changes in place, with quiet brass details that match the staff board. */
+.property-name p{font-size:10px;letter-spacing:.19em}
+.property-bottom .property-tip{letter-spacing:.015em}
+.property-top .glass{min-height:44px}
+.scene .window .number{background:linear-gradient(#4b3526,#32221a);border-color:#efcb91;box-shadow:0 2px 7px #1f150d90}
+.scene[data-light=night] .window .number{background:linear-gradient(#453421,#2c2016);box-shadow:0 0 14px #eeb67242,0 2px 7px #1a120a99}
+.scene .window:is(:hover,:focus-visible) .number{background:#ffecc2;color:#38281a}
+@media(prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-old(root){animation-duration:.20s}
+ ::view-transition-new(root){animation-duration:.30s}
+ .facade-image{transition:opacity .48s cubic-bezier(.21,.65,.35,1)}
+ .arrival-veil{mix-blend-mode:screen}
+}

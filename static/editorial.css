@@ -60,3 +60,65 @@ dialog{border-radius:17px;box-shadow:0 24px 80px #10231c55}
   dialog[open]::backdrop{animation:scrim-in .22s ease-out both}
   @keyframes drawer-in{from{opacity:.35;transform:translateY(15px)}}@keyframes scrim-in{from{opacity:0}}
 }
+
+/* Keep the staff board calm. Bring the hotel into the header, not into the work list. */
+:root{--paper:#f6f3eb;--ink:#202c23;--green:#163d2b;--white:#fffdf7;--line:#dcded1;--muted:#4e6054}
+.masthead{border-bottom:1px solid #d9dacf}
+.mast-inner{min-height:61px}
+.identity p{font-size:23px}.mark{background:#254c39;color:#fae2ad;border-color:#254c39}
+.hotel-link{border:1px solid #bac6b8;background:#f8f7ee;color:#244838}
+.hotel-link svg{color:#5b775b}
+.intro{min-height:135px;border-radius:16px;box-shadow:0 16px 22px -22px #152d1f;align-items:center;background:linear-gradient(105deg,#143525,#294734)}
+.intro::before{content:"";position:absolute;z-index:2;pointer-events:none;inset:0;border:1px solid #ffffff28;border-radius:inherit}
+.intro-copy{z-index:2}
+.intro h1{margin-block:5px 4px}
+.shift-photo{position:absolute;inset:0 0 0 auto;width:56%;overflow:hidden;pointer-events:none}
+.shift-photo img{height:100%;width:100%;object-fit:cover;object-position:50% 53%;display:block;filter:saturate(.83) brightness(.93)}
+.shift-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1f3e2c 0%,#233e2dee 16%,#203e2db6 37%,#24402e10 100%),linear-gradient(0deg,#15281996,transparent 44%)}
+.shift-date{position:absolute;z-index:2;bottom:13px;right:17px;color:#fff4d9;font-size:12px;font-weight:650;text-shadow:0 1px 5px #1a1d10}
+.shift-date:has(span:empty){display:none}
+.messages{border-color:#d8dacc;background:#fffdf7;box-shadow:0 3px 12px #26302309}
+.inbox-icon{background:#ebeddf;color:#3d5b40}
+.inbox-head{position:relative}
+.guest,.primary{background:#244b36;border-color:#244b36}.guest:hover,.primary:hover{background:#336345}
+.rooms-intro{margin-top:24px;margin-bottom:9px}
+.room-links{background:#e9ecdf;border-color:#d3d9ca;max-width:600px}
+.room-links button[aria-pressed=true]{border-color:#becdbc;box-shadow:0 1px 3px #233b2b1a}
+.room-links button[aria-pressed=true] strong{color:#1a4430}
+.room-groups{border-color:#d6dbce}
+.lane-head{background:linear-gradient(100deg,#f3f3e9,#f7f6ee)}
+.room{transition:background .18s ease,box-shadow .18s ease}
+.room.priority{background:#fbf2e2}
+.room.priority .room-number{color:#65481e}
+.room-action{transition:background .18s ease,transform .18s ease}
+.room:hover .room-action{transform:translateX(2px)}
+.room:active .room-action{transform:translateX(0) scale(.97)}
+.room-action svg{opacity:.75}
+.message.review-needed{box-shadow:inset 3px 0 #b7854b}
+@media(min-width:1024px){
+ #content[data-filter=all] .room-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:'dirty occupied ready';background:transparent;border:0;border-radius:0;gap:15px;overflow:visible}
+ #content[data-filter=all] .lane{background:#fffdf7;border:1px solid #d6dbce!important;border-radius:13px;overflow:hidden;box-shadow:0 4px 14px #25312308}
+ #content[data-filter=all] .lane-head{padding-inline:13px}
+ #content[data-filter=all] .room{padding-inline:12px;gap:10px;min-height:63px}
+ #content[data-filter=all] .room-number{min-width:40px;padding-right:0;font-size:24px}
+ #content[data-filter=all] .room-data{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+}
+@media(max-width:650px){
+ .intro{min-height:105px;padding:14px 15px;border-radius:14px;margin-bottom:12px}
+ .shift-photo{width:55%}.shift-photo img{object-position:66% 52%}
+ .shift-photo::after{background:linear-gradient(90deg,#203f2c 0%,#203f2df0 26%,#1b3a28a9 49%,#1b3a284f 100%),linear-gradient(0deg,#142519a0,transparent 52%)}
+ .shift-date{font-size:10px;right:10px;bottom:7px}
+ .room-action{min-width:52px;justify-content:center}
+ .rooms-intro{margin-top:16px}
+}
+@media (prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-old(root){animation-duration:.20s}
+ ::view-transition-new(root){animation-duration:.30s}
+ .shift-photo img{animation:header-photo .8s cubic-bezier(.2,.5,.3,1) both}
+ @keyframes header-photo{from{transform:scale(1.045);opacity:.6}}
+}
+@media(prefers-reduced-motion:reduce){
+ .room,.room-action,.action-toast{transition:none!important}
+ .room:hover .room-action,.room:active .room-action{transform:none}
+}

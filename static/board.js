@@ -75,6 +75,9 @@ function render(){
   for(const r of board.rooms)totals[r.status]++;
   for(const [key,value] of Object.entries(totals))$('#count-'+key).textContent=value;
   $('#room-total').textContent=board.rooms.length+' rooms';
+  const date = new Date(board.today+'T12:00:00Z');
+  if(Number.isFinite(date.valueOf()))$('#shift-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(date);
+
 
   const waiting=pending().length, itemsByMessage=new Map();
   for(const item of board.tasks){
