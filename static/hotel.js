@@ -16,12 +16,12 @@ function boardUrl(room){
 }
 $('#board-link').href=boardUrl();
 function openRoom(number){
-  selected=number;renderDetail();
+  if(saving)return;selected=number;controlsKey='';feedback();renderDetail();
   const d=$('#room-detail');
   if(!d.open)d.showModal();
 }
 $('#close').onclick=()=>$('#room-detail').close();
-$('#room-detail').addEventListener('close',()=>{selected=null});
+$('#room-detail').addEventListener('close',()=>{selected=null;controlsKey='';feedback()});
 $('#light').onclick=()=>{
   light=!light;
   $('#scene').dataset.light=$('#property').dataset.light=light?'evening':'day';
@@ -40,12 +40,89 @@ if(document.fullscreenEnabled&&property.requestFullscreen){
     full.setAttribute('aria-label',label);full.title=label;
   });
 }
+let saving=false, actionEpoch=0, controlsKey='';
+function feedback(message='', error=false){
+ const p=$('#room-feedback');p.textContent=message;p.hidden=!message;p.classList.toggle('error',error);
+}
+function button(label,click,primary=false){
+ const b=node('button',label,'room-btn'+(primary?' primary':''));b.type='button';b.addEventListener('click',click);return b
+}
+function field(label,input){
+ const wrap=node('label',null,'room-field');input.setAttribute('aria-label',label);wrap.append(node('span',label),input);return wrap
+}
+function actions(...buttons){
+ const group=node('div',null,'room-buttons');group.append(...buttons);return group
+}
+function disclosure(label,...children){
+ const d=node('details',null,'room-disclosure');d.append(node('summary',label),...children);return d
+}
+async function saveRoom(path, payload, resultMessage){
+ if(saving||!selected)return;
+ const number=selected, panel=$('#room-actions');
+ const buttons=[...panel.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);
+ saving=true;actionEpoch++;buttons.forEach(([el])=>el.disabled=true);
+ panel.setAttribute('aria-busy','true');feedback(path.endsWith('/requests')?'Sending guest request…':'Saving…');
+ try{
+  const reply=await fetch(path,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  let result;try{result=await reply.json()}catch{throw Error('Could not read the server response. Check the room before retrying.')}
+  if(!reply.ok)throw Error(result.error||'Could not save the change.');
+  const receipt=result.submitted_message;delete result.submitted_message;
+  data=result;etag='';controlsKey='';render();
+  if(selected===number){
+   feedback(typeof resultMessage==='function'?resultMessage(receipt):resultMessage);
+   $('#room-feedback').scrollIntoView({block:'nearest'});
+  }
+ }catch(e){if(selected===number){feedback(e instanceof TypeError?'Connection interrupted. Check the room before retrying.':e.message,true);$('#room-feedback').scrollIntoView({block:'nearest'});}}
+ finally{saving=false;buttons.forEach(([el,initial])=>el.disabled=initial);panel.removeAttribute('aria-busy');if(selected===number&&controlsKey==='')renderDetail();}
+}
+function renderControls(room,clean,reviewMessages){
+ const root=$('#room-actions');
+ const key=JSON.stringify([room.number,room.status,clean?.id,clean?.assignee,reviewMessages.map(x=>x.id)]);
+ if(key===controlsKey)return;
+ // Don't wipe a guest message or staff review already being drafted.
+ const drafting=[...root.querySelectorAll('textarea')].some(x=>x.value.trim());
+ const currentRoom=root.dataset.room===String(room.number);
+ if(currentRoom&&controlsKey&&drafting)return;
+ controlsKey=key;root.dataset.room=room.number;
+ const base='/api/rooms/'+room.number;
+ const work=node('section',null,'room-section');work.append(node('h3','Turnover'));
+ const go=(action,body,message)=>saveRoom(base+'/'+action,body,message);
+ if(room.status==='occupied'){
+  const prompt=disclosure('Check guest out',node('p','This marks the room dirty and adds one cleaning task.','detail-line'),actions(button('Confirm checkout',()=>go('checkout',{},'Checkout saved. One cleaning task is open.'),true)));
+  work.append(prompt);
+ }else if(room.status==='dirty'&&clean){
+  const chosen=node('select');const selectDefault=node('option','Choose a cleaner');selectDefault.value='';chosen.append(selectDefault);
+  for(const name of data.cleaners){const option=node('option',name);option.value=name;chosen.append(option);}
+  chosen.value=clean.assignee||'';
+  const assign=button(clean.assignee?'Reassign cleaner':'Assign cleaner',()=>go('assign',{cleaner:chosen.value},'Cleaner assigned: '+chosen.value+'.'),!clean.assignee);
+  function validate(){assign.disabled=!chosen.value||chosen.value===clean.assignee}
+  chosen.addEventListener('change',validate);validate();
+  const mark=button('Mark cleaned',()=>go('clean',{},'Room marked Ready.'),Boolean(clean.assignee));
+  if(clean.assignee)work.append(actions(mark),disclosure('Change cleaner',field('Cleaner',chosen),actions(assign)));
+  else work.append(field('Cleaner',chosen),actions(assign,mark));
+ }else if(room.status==='dirty')work.append(node('p','No open cleaning task was found.','detail-line'));
+ else work.append(node('p','Ready for the next arrival.','detail-line'));
+ const guest=node('section',null,'room-section');guest.append(node('h3','Guest requests'));
+ for(const m of reviewMessages){
+  const note=node('textarea');note.rows=2;note.maxLength=300;note.minLength=2;
+  const record=button('Record note',()=>{const value=note.value.trim();if(value.length<2){feedback('Enter a short staff note first.',true);note.focus();return;}saveRoom('/api/requests/'+m.id+'/review',{action:'record',note:value},'Staff note saved.');},true);
+  const dismiss=button('Dismiss request',()=>saveRoom('/api/requests/'+m.id+'/review',{action:'dismiss'},'Request dismissed.'));
+  guest.append(disclosure('Review guest message',node('p',m.original,'guest-original'),node('p',m.reason||'Staff judgment needed.','detail-line'),field('Staff note',note),actions(record,dismiss)));
+ }
+ const form=node('form'), box=node('textarea');box.rows=3;box.minLength=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
+ const send=button('Send request',()=>{},true);send.type='submit';
+ form.append(node('p','Enter what the guest said for this room. Use sample messages only.','detail-line'),field('Guest message',box),actions(send));
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(message.length<3){feedback('Enter at least three characters.',true);return;}saveRoom(base+'/requests',{message},r=>r?.status==='filed'?'Guest request filed under Open work.':'Guest request saved for staff review.');});
+ guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
+}
+
 function renderDetail(){
   const room=data?.rooms.find(x=>x.number===selected);
   if(!room)return;
   $('#detail-title').textContent='Room '+room.number;
   const open=data.tasks.filter(t=>t.room===room.number&&!t.done),clean=open.find(t=>t.kind==='cleaning');
-  const review=data.messages.filter(m=>m.room===room.number&&m.status==='review').length;
+  const pending=data.messages.filter(m=>m.room===room.number&&m.status==='review');
+  const review=pending.length;
   const state=node('span',statuses[room.status],'detail-state '+room.status);
   const body=$('#detail-body');
   const beds={King:'King bed',Queen:'Queen bed',Twin:'Two single beds'};
@@ -63,7 +140,7 @@ function renderDetail(){
   }else section.append(node('p','No open work for this room.','detail-line'));
   if(review)section.append(node('p',review+' guest '+(review===1?'message needs':'messages need')+' review.','detail-line'));
   body.append(section);
-  $('#edit-link').href=boardUrl(room.number);
+  renderControls(room,clean,pending);
 }
 function render(){
  const ordered=[...data.rooms].sort((a,b)=>a.number-b.number);
@@ -88,13 +165,14 @@ function render(){
  if(selected!=null)renderDetail();
 }
 async function refresh(){
- if(loading)return;loading=true;
+ if(loading||saving)return;loading=true;const epoch=actionEpoch;
  try{
    const req=etag?{...headers,'If-None-Match':etag}:headers;
    const response=await fetch('/api/board',{headers:req,signal:AbortSignal.timeout(14000)});
    if(response.status!==304){
      if(!response.ok)throw Error(response.status===404&&shift?'This practice link has expired. Open the staff board to start again.':'Could not load hotel rooms.');
-     data=await response.json();etag=response.headers.get('ETag')||'';render();
+     const next=await response.json();if(saving||epoch!==actionEpoch)return;
+     data=next;etag=response.headers.get('ETag')||'';render();
    }
    $('#connection').textContent=data.rooms.length+' rooms · '+(practice||shift?'Practice board':'Shared staff board');
    $('#retry').hidden=true;

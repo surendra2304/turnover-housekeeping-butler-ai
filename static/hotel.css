@@ -105,3 +105,17 @@ body{margin:0;min-height:0}
   .property-top h1{display:none}.scene{width:min(100vw,150dvh)}
   .window .number{font-size:12px;min-width:30px}
 }
+
+/* Staff can act without leaving the building. */
+.room-section{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}
+.room-section h3{font-size:15px;margin-bottom:6px}
+.room-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.room-btn{min-height:44px;padding:7px 12px;border-radius:8px;border:1px solid #b99a7d;color:#553620;background:#fff8eb;font:700 13px/1.2 system-ui,sans-serif}
+.room-btn.primary{background:#5a3925;color:#fff6e4;border-color:#5a3925}
+.room-btn:hover{border-color:#795332}.room-btn:disabled{opacity:.53;cursor:default}
+.room-field{display:grid;gap:4px;font-weight:670;font-size:13px;margin:8px 0}
+.room-field select,.room-field textarea{width:100%;min-height:44px;resize:vertical;padding:8px 10px;border:1px solid #c5a88d;border-radius:7px;background:#fffdfa;color:#301e14;font:16px/1.35 system-ui,sans-serif}
+.room-disclosure{margin-top:7px}.room-disclosure summary{cursor:pointer;min-height:43px;padding:10px 0 7px;font-size:13px;font-weight:700;color:#624022}
+.room-disclosure .guest-original{padding:8px;border-radius:6px;background:#f6ebdc;overflow-wrap:anywhere}
+.room-feedback{margin-top:10px;padding:9px;border-radius:7px;background:#e6efe4;color:#284531;font:650 13px/1.3 system-ui,sans-serif}
+.room-feedback.error{background:#f9e4d8;color:#762c19}

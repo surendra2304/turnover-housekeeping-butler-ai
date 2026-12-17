@@ -1,5 +1,6 @@
 'use strict';
 const $=q=>document.querySelector(q);
+const bedLabel=value=>({King:'King bed',Queen:'Queen bed',Twin:'Two single beds'})[value]||value;
 let board=null, busy=false, highlighted=null, toastTimer;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
@@ -36,7 +37,7 @@ function render(){
       title.append(el('strong','Room '+r.number));
       if(priority)title.append(el('span','Arrival today','arrival'));
       const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
-      main.append(title,el('span',r.category+' · '+subtitle,'room-meta'));
+      main.append(title,el('span',bedLabel(r.category)+' · '+subtitle,'room-meta'));
       if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
       const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
       const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
@@ -46,7 +47,7 @@ function render(){
       svg.append(path);pictogram.append(svg);
       const cta=el('span',action,'room-action');
       b.append(pictogram,main,cta);
-      b.setAttribute('aria-label',[action+' room '+r.number,status[key],r.category,subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
+      b.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
       if(highlighted===r.number)b.classList.add('updated');
       section.append(b);
     }
@@ -122,7 +123,7 @@ function room(number){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
-  brief.append(el('p',[r.category,r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
+  brief.append(el('p',[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
   p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>room(number));
   const work=el('section',null,'work-step');
