@@ -32,7 +32,7 @@ function render(){
       const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
       const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
       const priority=r.status==='dirty'&&r.arrival===board.today;
-      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):r.status==='occupied'?'Manage':'Details';
+      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):r.status==='occupied'?'Manage':'Check in';
       const main=el('span',null,'room-data'), title=el('span',null,'room-name');
       const headline=r.status==='dirty'?(clean?.assignee||'Unassigned'):r.status==='occupied'?(r.guest||'Checked in'):'Ready for arrival';
       title.append(el('strong',headline));
@@ -78,12 +78,16 @@ function render(){
     :board.rooms.some(r=>r.status==='occupied')?'No open requests. Use Log request to try a sample.':'No occupied rooms can receive requests right now.';
   function row(m){
     const line=el('article',null,'message'+(m.status==='review'?' review-needed':'')), text=el('div',null,'message-copy');
-    const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived'};
+    const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived',completed:'Completed'};
     text.append(el('span','Room '+m.room+' · '+(labels[m.status]||m.status),'message-label'),el('p',m.original));
     const filed=itemsByMessage.get(m.id)||[];
+    const owner=filed.find(t=>t.assignee)?.assignee;if(owner)text.append(el('p','Claimed by '+owner,'help'));
     if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
-    const control=btn(m.status==='review'?'Review':'Open room',()=>m.status==='review'?review(m.id):room(m.room),'secondary');
-    control.id='message-'+m.id;control.setAttribute('aria-label',(m.status==='review'?'Review guest message for room ':'Open room ')+m.room);
+    const pendingReview=m.status==='review', outstanding=m.status==='filed'&&filed.some(t=>!t.done);
+    const name=pendingReview?'Review':outstanding?'Manage request':'View record';
+    const control=btn(name,()=>pendingReview?review(m.id):outstanding?room(m.room,m.id):requestRecord(m.id),'secondary');
+    control.id='message-'+m.id;
+    control.setAttribute('aria-label',(pendingReview?'Review guest message for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
     line.append(text,control);return line;
   }
   const inbox=$('#messages'),expanded=inbox.querySelector('details')?.open||false;
@@ -116,6 +120,19 @@ async function load(){
   finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
 function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
+function requestRecord(id){
+  const m=board.messages.find(x=>x.id===id);if(!m)return;
+  const p=drawer('Room '+m.room+' · Request record');
+  const state=m.status==='completed'?'Completed':m.status==='archived'?'Archived at checkout':m.status==='dismissed'?'Dismissed':'Filed';
+  p.append(el('h3',state),el('p',m.original,'request'));
+  if(m.status==='archived')p.append(el('p','The stay ended before this request was completed.','help'));
+  const items=board.tasks.filter(t=>t.message_id===id);
+  if(items.length){
+    const list=el('ul',null,'notes');
+    for(const item of items)list.append(el('li',item.label+(item.assignee?' · '+item.assignee:'')));
+    p.append(list);
+  }
+}
 function showGuestReceipt(where,receipt){
   const m=board.messages.find(x=>x.id===receipt.id);if(!m)return;
   const archived=receipt.status==='archived'||receipt.status==='dismissed';
@@ -137,7 +154,9 @@ function showGuestReceipt(where,receipt){
       target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
     });
   },'secondary');
-  card.setAttribute('aria-label','Guest request saved');card.append(open);
+  card.setAttribute('aria-label','Guest request saved');
+  if(receipt.status==='filed')card.append(group(btn('Manage this request',()=>room(m.room,m.id),'primary'),open));
+  else card.append(open);
   where.querySelector('.dialog-head')?.after(card);title.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});
 }
 async function save(path,body,finish){
@@ -148,16 +167,16 @@ async function save(path,body,finish){
   try{
     const result=await request(path,body);const receipt=result.submitted_message||null;
     delete result.submitted_message;board=result;versions=JSON.stringify(board);boardTag=null;
-    const change=path.match(/^\/api\/rooms\/(\d+)\/(checkout|assign|clean)$/);
+    const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean|reclean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
-    const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):'Saved.';
+    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',reclean:'Room '+change[1]+' was sent back for cleaning.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):path.endsWith('/claim')?'Request claimed by '+body.assignee+'.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
     if($('#dialog').open){if(receipt)showGuestReceipt($('#drawer'),receipt);else notice($('#drawer'),feedback);}else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
   finally{busy=false;controls.forEach(([x,wasDisabled])=>x.disabled=wasDisabled)}
 }
-function room(number){
+function room(number,requestId){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
@@ -181,13 +200,42 @@ function room(number){
       const clean=btn('Mark cleaned',()=>go('clean'),'secondary');
       work.append(field('Cleaner',chosen),group(assign,clean));
     }
-  }else work.append(el('h3','Ready for arrival'),el('p','Clean and waiting for the next guest.','help'));
+  }else{
+    work.append(el('h3','Ready for arrival'),el('p','Clean and waiting for the next guest.','help'));
+    const checkin=el('details',null,'reassign'), guestName=el('input');
+    checkin.open=true;
+    guestName.type='text';guestName.maxLength=60;guestName.autocomplete='off';guestName.placeholder='Sample guest';
+    checkin.append(el('summary','Check in a guest'),el('p','Leave the name blank to use a sample guest.','help'),
+      field('Sample guest name',guestName),group(btn('Confirm check-in',()=>go('checkin',{guest:guestName.value}),'primary')));
+    const reclean=el('details',null,'reassign');
+    reclean.append(el('summary','Send back to cleaning'),el('p','Open a cleaning task without checking in a guest.','help'),
+      group(btn('Confirm cleaning task',()=>go('reclean'),'secondary')));
+    work.append(checkin,reclean);
+  }
   p.append(work);
   if(r.status!=='occupied'){p.append(el('p','Only occupied rooms can receive guest requests.','help'));return;}
   p.append(el('h3','Guest requests & notes'));
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
-  if(ns.length){const list=el('ul',null,'notes');for(const n of ns){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}p.append(list)}
-  else p.append(el('p','No guest requests yet.','help'));
+  if(ns.length){
+    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed')){
+      const items=ns.filter(t=>t.message_id===m.id);if(!items.length)continue;
+      const card=el('section',null,'work-step'),heading=el('h3','Guest request');heading.tabIndex=-1;
+      const list=el('ul',null,'notes'),owner=items.find(t=>t.assignee)?.assignee;
+      for(const n of items){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}
+      card.append(heading,list);
+      const endpoint='/api/requests/'+m.id;
+      if(owner){
+        card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>room(number)),'secondary')));
+      }else{
+        const who=select([['','Choose a staff member'],...board.cleaners.map(n=>[n,n])],'');
+        const claim=btn('Claim request',()=>save(endpoint+'/claim',{assignee:who.value},()=>room(number,m.id)),'primary');
+        who.addEventListener('change',()=>{claim.disabled=!who.value});claim.disabled=true;
+        card.append(el('p','Claim the request, then mark it complete after the work is done.','help'),field('Staff member',who),group(claim));
+      }
+      p.append(card);
+      if(requestId===m.id)requestAnimationFrame(()=>{heading.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})});
+    }
+  }else p.append(el('p','No open guest requests.','help'));
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
   p.append(group(btn('Guest request',()=>guest(number))));
 }

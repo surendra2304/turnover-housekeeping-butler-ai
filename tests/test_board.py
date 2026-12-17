@@ -215,6 +215,28 @@ class BoardTests(unittest.TestCase):
                 self.assertIsNone(output)
                 self.assertIn("original is saved",reason)
 
+    def test_ready_room_can_start_new_stay(self):
+        self.assertEqual(self.call("/api/rooms/102/checkin",{})[0],409)
+        self.assertEqual(self.call("/api/rooms/103/checkin",{"guest":42})[0],422)
+        status,b=self.call("/api/rooms/103/checkin",{"guest":"Sample visitor"})
+        self.assertEqual((status,self.status(b,103)),(200,"occupied"))
+        r=next(r for r in b["rooms"] if r["number"]==103)
+        self.assertEqual((r["guest"],r["arrival"]),("Sample visitor",None))
+        self.assertEqual(self.call("/api/rooms/103/checkin",{})[0],409)
+        status,b=self.call("/api/rooms/103/checkout",{})
+        self.assertEqual((status,self.status(b,103)),(200,"dirty"))
+        self.assertEqual(sum(t["kind"]=="cleaning" and t["room"]==103 and not t["done"] for t in b["tasks"]),1)
+
+    def test_ready_room_can_return_to_cleaning_without_guest(self):
+        self.assertEqual(self.call("/api/rooms/101/reclean",{})[0],409)
+        status,b=self.call("/api/rooms/105/reclean",{})
+        self.assertEqual((status,self.status(b,105)),(200,"dirty"))
+        self.assertEqual(self.call("/api/rooms/105/reclean",{})[0],409)
+        self.assertEqual(sum(t["kind"]=="cleaning" and t["room"]==105 and not t["done"] for t in b["tasks"]),1)
+        self.assertEqual(self.call("/api/rooms/105/requests",{"message":"towels"})[0],409)
+        status,b=self.call("/api/rooms/105/clean",{})
+        self.assertEqual((status,self.status(b,105)),(200,"ready"))
+
     def test_separate_visitors(self):
         self.call("/api/rooms/101/checkout",{})
         self.cookie=""

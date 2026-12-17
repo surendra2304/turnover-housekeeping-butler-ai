@@ -11,3 +11,24 @@ dialog{width:min(480px,calc(100% - 28px));max-height:88dvh;overflow:auto;color:v
 @media(max-width:360px){main{padding-inline:10px}.mast-inner{padding-inline:10px}.room-links a{font-size:11px}.inbox-icon{display:none}.room{gap:7px}.room-number{width:37px}.room-action svg{width:12px}}
 @media(prefers-reduced-motion:no-preference){.room.updated{animation:room-updated .7s ease-out}@keyframes room-updated{from{background:#dcead7}}dialog[open]{animation:dialog-entry .16s ease-out}@keyframes dialog-entry{from{opacity:0;translate:0 8px}}}
 .guest-receipt{margin:0 0 12px;padding:10px 11px;border:1px solid #a8cab4;border-radius:8px;background:#ecf4e9;color:#234a34}.guest-receipt.receipt-review{border-color:#d3b171;background:#fff5df;color:#614521}.guest-receipt p,.guest-receipt li{font-size:13px;overflow-wrap:anywhere}.guest-receipt ul{margin:4px 0 7px;padding-left:17px}.guest-receipt .secondary{margin-top:6px}
+.field input[type=text]{width:100%;max-width:100%;min-height:44px;padding:8px 11px;font:inherit;font-size:16px;color:#172d24;background:#fffdf8;border:1px solid #9fb6a9;border-radius:7px}
+
+/* Keep the staff actions close to the top and use both columns on desktop. */
+.intro h1{font-size:clamp(35px,5vw,54px)}
+.guest-receipt .actions{margin:9px 0 0}
+.guest-receipt .actions .secondary{margin:0}
+.lane.ready .room-action{background:#e5efe7;border-radius:6px;padding:5px 7px}
+@media(min-width:761px){
+  main{padding-top:19px}
+  .intro{margin-bottom:15px;gap:16px}
+  .rooms-intro{margin-top:16px}
+  .room-groups{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);grid-template-areas:'dirty occupied' 'ready occupied';gap:11px}
+  .lane-head{padding-block:10px}
+}
+@media(max-width:760px){
+  main{padding-top:13px}
+  .intro{margin-bottom:10px}
+  .intro h1{margin-block:4px}
+  .room-links{margin-top:8px}
+  .rooms-intro{margin-top:12px}
+}
