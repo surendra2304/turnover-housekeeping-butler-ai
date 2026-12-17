@@ -28,18 +28,6 @@ $('#light').onclick=()=>{
   $('#light').setAttribute('aria-pressed',String(light));
   $('#light').lastChild.nodeValue=light?' Daylight view':' Evening view';
 };
-const full=$('#fullscreen'), property=$('#property');
-if(document.fullscreenEnabled&&property.requestFullscreen){
-  full.hidden=false;
-  full.addEventListener('click',async()=>{
-    try{if(document.fullscreenElement)await document.exitFullscreen();else await property.requestFullscreen()}
-    catch{full.hidden=true}
-  });
-  document.addEventListener('fullscreenchange',()=>{
-    const label=document.fullscreenElement?'Exit full screen':'Enter full screen';
-    full.setAttribute('aria-label',label);full.title=label;
-  });
-}
 let saving=false, actionEpoch=0, controlsKey='';
 function feedback(message='', error=false){
  const p=$('#room-feedback');p.textContent=message;p.hidden=!message;p.classList.toggle('error',error);

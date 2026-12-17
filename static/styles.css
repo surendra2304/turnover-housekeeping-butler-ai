@@ -50,3 +50,12 @@ main{padding-top:28px}.intro{padding-bottom:12px;margin-bottom:14px;border:0;ali
 .inbox-more summary,#history-toggle{font-size:13px;font-weight:700;color:var(--green);cursor:pointer;padding:12px 0 4px;min-height:36px}
 #history{margin-top:20px;border-top:1px solid var(--line)}
 @media(max-width:360px){.messages{padding:10px 11px}.inbox-head{gap:7px}.inbox-head .guest{padding-inline:9px}}
+
+/* The operations board and facade share the Linden palette and status legend. */
+:root{--paper:#f7f7f1;--surface:#fffefa}
+.masthead{background:var(--linden-green);color:var(--linden-ivory);border-bottom:1px solid var(--linden-brass-line)}
+.mast-inner .mark{color:var(--linden-brass);border:1px solid var(--linden-brass-line);background:#ffffff08}
+.hotel-link span{color:var(--linden-brass)}
+.lane.dirty .dot{background:var(--linden-dirty)}
+.lane.occupied .dot{background:var(--linden-occupied)}
+.lane.ready .dot{background:var(--linden-ready)}
