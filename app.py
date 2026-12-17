@@ -713,6 +713,36 @@ def fill_shared_demo_cleaning_queue_once():
                 "regular":sorted(n for n in [x["number"] for x in existing]+newcomers if n!=priority)}
 
 
+def tidy_shared_walkthrough_board_once():
+    """Reset the two verified test notes and restore the sample priority queue."""
+    sid="public-demo"
+    key="2026-12-17-video-start-board"
+    with db_open(write=True) as db:
+        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
+            return None
+        removed=0
+        for ident,text in ((35,"Hi"),(36,"I want to eat")):
+            match=db.execute("SELECT id FROM messages WHERE sid=? AND id=? AND original=? AND status='completed'",
+                             (sid,ident,text)).fetchone()
+            if match:
+                db.execute("DELETE FROM tasks WHERE sid=? AND message_id=? AND kind<>'cleaning'",(sid,ident))
+                removed+=db.execute("DELETE FROM messages WHERE sid=? AND id=?",(sid,ident)).rowcount
+        due=today()
+        dirty=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='dirty'",(sid,)).fetchone()["n"]
+        already=db.execute("SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=? ORDER BY number LIMIT 1",(sid,due)).fetchone()
+        target=db.execute("SELECT status,arrival FROM rooms WHERE sid=? AND number=103",(sid,)).fetchone()
+        if dirty==2 and not already and target and target["status"]=="ready" and target["arrival"]==due:
+            db.execute("UPDATE rooms SET status='dirty' WHERE sid=? AND number=103",(sid,))
+            clean_task(db,sid,103)
+        if removed:
+            db.execute("INSERT INTO board_versions VALUES(?,1) ON CONFLICT(sid) DO UPDATE SET revision=board_versions.revision+1",(sid,))
+        occupied=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='occupied'",(sid,)).fetchone()["n"]
+        dirty=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='dirty'",(sid,)).fetchone()["n"]
+        priorities=[r["number"] for r in db.execute("SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=?",(sid,due))]
+        remaining=db.execute("SELECT count(*) AS n FROM messages WHERE sid=?",(sid,)).fetchone()["n"]
+        return {"removed_test_messages":removed,"remaining_messages":remaining,"dirty":dirty,"occupied":occupied,"priority":priorities}
+
+
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -747,6 +777,9 @@ if __name__=="__main__":
     demo_queue=fill_shared_demo_cleaning_queue_once()
     if demo_queue is not None:
         print("shared_three_cleaning="+json.dumps(demo_queue),flush=True)
+    walkthrough=tidy_shared_walkthrough_board_once()
+    if walkthrough is not None:
+        print("walkthrough_board_ready="+json.dumps(walkthrough),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
