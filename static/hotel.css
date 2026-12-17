@@ -189,3 +189,15 @@ body{margin:0;min-height:0}
     mask-image:linear-gradient(to bottom,transparent 20.2%,#000 21.15%,#000 29.3%,transparent 29.7%);
   }
 }
+
+/* Replace the split portrait dentil above 202 with its immediate left neighbor.
+   Same texture and vertical alignment; the rest of the photograph is untouched. */
+@media(orientation:portrait){
+  .facade-day::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:url('/linden-day-portrait.webp') center/100% 100% no-repeat;
+    translate:5.05% 0;
+    clip-path:inset(23.05% 61.6% 74.25% 32.85%);
+  }
+  .scene[data-light=night] .facade-day::after{filter:brightness(.69) saturate(.87) sepia(.05)}
+}
