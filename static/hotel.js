@@ -89,7 +89,7 @@ async function saveRoom(path, payload, resultMessage){
 }
 function renderControls(room,clean,reviewMessages,open){
  const root=$('#room-actions');
- const key=JSON.stringify([room.number,room.status,clean?.id,clean?.assignee,reviewMessages.map(x=>x.id),open.filter(t=>t.message_id!=null).map(t=>[t.id,t.assignee])]);
+ const key=JSON.stringify([room.number,room.status,room.arrival,data.today,clean?.id,clean?.assignee,reviewMessages.map(x=>x.id),open.filter(t=>t.message_id!=null).map(t=>[t.id,t.assignee])]);
  if(key===controlsKey)return;
  // Don't wipe a guest message or staff review already being drafted.
  const drafting=[...root.querySelectorAll('textarea')].some(x=>x.value.trim());
@@ -97,12 +97,14 @@ function renderControls(room,clean,reviewMessages,open){
  if(currentRoom&&controlsKey&&drafting&&root.dataset.roomStatus===room.status)return;
  controlsKey=key;root.dataset.room=room.number;root.dataset.roomStatus=room.status;
  const base='/api/rooms/'+room.number;
- const work=node('section',null,'room-section');work.append(node('h3','Turnover'));
+ const work=node('section',null,'room-section turnover-card');
  const go=(action,body,message)=>saveRoom(base+'/'+action,body,message);
  if(room.status==='occupied'){
   const prompt=disclosure('Check guest out',node('p','This marks the room dirty and adds one cleaning task.','detail-line'),actions(button('Confirm checkout',()=>go('checkout',{},'Checkout saved. One cleaning task is open.'),true)));
   work.append(prompt);
  }else if(room.status==='dirty'&&clean){
+  work.append(node('h3','Turnover cleaning'));
+  if(clean.assignee)work.append(node('p','Assigned cleaner: '+clean.assignee,'detail-line'));
   const chosen=node('select');const selectDefault=node('option','Choose a cleaner');selectDefault.value='';chosen.append(selectDefault);
   for(const name of data.cleaners){const option=node('option',name);option.value=name;chosen.append(option);}
   chosen.value=clean.assignee||'';
@@ -114,12 +116,15 @@ function renderControls(room,clean,reviewMessages,open){
   else work.append(field('Cleaner',chosen),actions(assign,mark));
  }else if(room.status==='dirty')work.append(node('p','No open cleaning task was found.','detail-line'));
  else{
-  work.append(node('p','Clean and ready for the next check-in.','detail-line'));
   work.append(actions(button('Check in',()=>go('checkin',{},'Room '+room.number+' is now occupied.'),true)));
  }
  if(room.status==='dirty'){root.replaceChildren(work);return;}
  const preArrival=room.status!=='occupied';
- const guest=node('section',null,'room-section');guest.append(node('h3','Guest requests'));
+ const showLog=room.status==='occupied'||room.status==='ready'&&room.arrival===data.today;
+ const hasRequests=reviewMessages.length>0||open.some(t=>t.message_id!=null&&t.kind!=='cleaning');
+ if(!showLog&&!hasRequests){root.replaceChildren(work);return;}
+ const guest=node('section',null,'room-section guest-actions');
+ if(hasRequests)guest.append(node('h3','Guest requests'));
  for(const m of reviewMessages){
   const note=node('textarea');note.rows=2;note.maxLength=300;note.minLength=2;
   const record=button('Record note',()=>{const value=note.value.trim();if(value.length<2){feedback('Enter a short staff note first.',true);note.focus();return;}saveRoom('/api/requests/'+m.id+'/review',{action:'record',note:value},'Staff note saved.');},true);
@@ -148,11 +153,14 @@ function renderControls(room,clean,reviewMessages,open){
    guest.append(disclosure(title,field('Your name',who),actions(claim)));
   }
  }
+ if(showLog){
  const form=node('form'), box=node('textarea');box.rows=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
  form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival,background:true},r=>r?.processing?'Request saved. Gemini is checking it.':r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
- guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
+ guest.append(disclosure(preArrival?'Log pre-arrival request':'Log guest request',form));
+ }
+ root.replaceChildren(work,guest);
 }
 
 function renderDetail(){
@@ -161,26 +169,13 @@ function renderDetail(){
   $('#detail-title').textContent='Room '+room.number;
   const open=data.tasks.filter(t=>t.room===room.number&&!t.done),clean=open.find(t=>t.kind==='cleaning');
   const pending=data.messages.filter(m=>m.room===room.number&&m.status==='review');
-  const review=pending.length;
   const state=node('span',statuses[room.status],'detail-state '+room.status);
-  const body=$('#detail-body');
+  const body=$('#detail-body'),brief=node('div',null,'hotel-room-brief');
   const beds={King:'King bed',Queen:'Queen bed',Twin:'Twin'};
-  body.replaceChildren(state);
-  const roomDetails=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
-  if(roomDetails)body.append(node('p',roomDetails,'detail-line'));
-  body.append(node('p',clean?(clean.assignee?'Assigned cleaner: '+clean.assignee:'Assigned cleaner: Unassigned'):'No open cleaning assignment.','detail-line'));
-  if(room.status==='dirty'){renderControls(room,clean,pending,open);return;}
-  const section=node('section',null,'task-section');section.append(node('h3','Open work'));
-  if(open.length){
-    const list=node('ul');
-    for(const t of open){
-      const label=(t.kind==='cleaning'?'Turnover cleaning':t.label)+(t.assignee?' · '+t.assignee:'');
-      list.append(node('li',label));
-    }
-    section.append(list);
-  }else section.append(node('p','No open work for this room.','detail-line'));
-  if(review)section.append(node('p',review+' guest '+(review===1?'message needs':'messages need')+' review.','detail-line'));
-  body.append(section);
+  brief.append(state);
+  const details=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
+  if(details)brief.append(node('span',details,'detail-line'));
+  body.replaceChildren(brief);
   renderControls(room,clean,pending,open);
 }
 function render(){
