@@ -6,7 +6,6 @@ dialog{width:min(470px,calc(100% - 24px));max-height:85dvh;padding:19px;border:1
 
 .scene{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;width:100%;border-radius:16px;border:1px solid #a8b8a9;background:#a39a81}
 .hotel-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.scene[data-light=evening] .hotel-photo{filter:brightness(.57) saturate(.86) contrast(1.1)}
 .photo-floor,.photo-floor>div{position:absolute;inset:0;pointer-events:none}.photo-floor{z-index:1}
 .window{pointer-events:auto;position:absolute;left:var(--x);top:var(--y);transform:translateX(-50%);padding:0;border:0;background:transparent;min-width:36px;width:13.15%;height:25%;color:#fff5dc;border-radius:10px;display:grid;justify-items:center;align-items:end}
 .photo-upper .window{--y:10.5%;height:23%}.photo-lower .window{--y:36.8%;height:23.1%}
@@ -16,7 +15,6 @@ dialog{width:min(470px,calc(100% - 24px));max-height:85dvh;padding:19px;border:1
 .photo-lower .pane{inset:16% 28% 10%;border-radius:2px}
 .window:hover .pane,.window:focus-visible .pane{opacity:1;background:#ffdb8c53;box-shadow:0 0 9px #fff8c9a3,inset 0 0 5px #ffebb36e}
 .window:focus-visible{outline:3px solid #fcffd9;outline-offset:-2px}
-.scene[data-light=evening] .occupied .pane{opacity:1;background:#f8bc585c;mix-blend-mode:screen;box-shadow:0 0 18px #fccb75ac}.scene[data-light=evening] .dirty .pane{opacity:.55;background:#fbc8844d;mix-blend-mode:screen}
 .number{z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:clamp(30px,7vw,64px);padding:2px 4px;border:1px solid #c4a776;border-radius:5px;background:linear-gradient(#284638,#183126);color:#fff1cb;box-shadow:0 2px 4px #17201775;font:700 clamp(12px,2.2vw,21px)/1.3 Georgia,serif;letter-spacing:.055em}
 .window:hover .number{background:#fff0ca;color:#203629;box-shadow:0 2px 6px #0d221c66}
 .indicator,.legend i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%}.window.dirty .indicator,.legend .dirty{background:#c57707}.window.occupied .indicator,.legend .occupied{background:#659bcd}.window.ready .indicator,.legend .ready{background:#55b684}.indicator{outline:1px solid #fff6}
@@ -63,8 +61,6 @@ html,body{height:100%;overflow:hidden}
 body{margin:0;min-height:0}
 #property{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100dvh;min-height:0;background:#28170f;overflow:hidden;padding:0}
 .backdrop{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#301d13}
-.backdrop::before{content:"";position:absolute;inset:-6%;background:center/cover no-repeat url('/linden-facade.webp');filter:blur(19px) brightness(.55) saturate(.89)}
-#property[data-light=evening] .backdrop::before{filter:blur(19px) brightness(.30) saturate(.92)}
 .scene{position:relative;isolation:isolate;width:min(100vw,150dvh);height:auto;aspect-ratio:3/2;border-radius:0;overflow:hidden;flex:none}
 .hotel-photo{object-fit:fill}
 .property-top,.property-bottom{position:absolute;left:0;right:0;z-index:2;pointer-events:none;color:#fff1dc}
@@ -82,7 +78,6 @@ body{margin:0;min-height:0}
 .property-bottom .connection{color:#e8ccad;font-size:11px}
 .property-bottom .retry{min-height:30px}
 @media(orientation:portrait){
-  .backdrop::before{background-image:url('/linden-facade-portrait.webp')}
   .scene{width:min(100vw,66.6667dvh);aspect-ratio:2/3}
 }
 @media(orientation:landscape) and (max-height:480px){
@@ -92,7 +87,6 @@ body{margin:0;min-height:0}
   .glass{min-height:36px}
 }
 @media(max-width:360px){.glass{padding-inline:8px}.view-controls{gap:4px}}
-@media(prefers-reduced-motion:no-preference){.backdrop::before{transition:filter .42s}}
 @media(orientation:portrait){
   .scene{width:min(100vw,66.6667dvh);aspect-ratio:auto;height:min(100dvh,180vw)}
   .photo-upper .window{--y:30.0%;height:15%;width:15%}
@@ -119,72 +113,62 @@ body{margin:0;min-height:0}
 .room-feedback{margin-top:10px;padding:9px;border-radius:7px;background:#e6efe4;color:#284531;font:650 13px/1.3 system-ui,sans-serif}
 .room-feedback.error{background:#f9e4d8;color:#762c19}
 
-/* Architectural lighting, anchored to the entrance in each photograph. */
-.scene{
-  --door-y:82%;--door-w:31%;--door-h:35%;
-  --street-y:97%;--street-w:55%;--street-h:11%;
-  --sky-y:4%;--sky-w:64%;--sky-h:13%;
-}
-@media(orientation:portrait){
-  .scene{
-    --door-y:75%;--door-w:46%;--door-h:34%;
-    --street-y:91%;--street-w:86%;--street-h:18%;
-    --sky-y:6%;--sky-w:95%;--sky-h:13%;
-  }
-}
-.hotel-atmosphere,.arrival-reveal{position:absolute;inset:0;pointer-events:none}
-.hotel-atmosphere{overflow:hidden}
-.hotel-atmosphere span{position:absolute;left:50%;translate:-50% -50%;pointer-events:none}
-.entry-light{
-  top:var(--door-y);width:var(--door-w);height:var(--door-h);
-  background:radial-gradient(ellipse,#ffcb8359 0%,#ea96381f 42%,transparent 72%);
-  mix-blend-mode:screen;opacity:.36
-}
-.pavement-light{
-  top:var(--street-y);width:var(--street-w);height:var(--street-h);
-  background:radial-gradient(ellipse,#eabb7752,transparent 68%);
-  mix-blend-mode:screen;opacity:.22
-}
-.sky-light{
-  top:var(--sky-y);width:var(--sky-w);height:var(--sky-h);
-  background:radial-gradient(ellipse,#e6b38446,transparent 70%);opacity:.45;
-  mix-blend-mode:screen
-}
-.scene[data-light=evening] .hotel-photo{filter:brightness(.69) saturate(.89) contrast(1.06)}
-.scene[data-light=evening] .entry-light{opacity:.93}
-.scene[data-light=evening] .pavement-light{opacity:.62}
-.scene[data-light=evening] .sky-light{opacity:.18}
-.scene[data-light=evening] .occupied .pane{
-  background:radial-gradient(ellipse at 45% 78%,#f7c57568,#f0aa4935 45%,transparent 76%);
-  box-shadow:none
-}
-.scene[data-light=evening] .dirty .pane{
-  background:radial-gradient(ellipse at 45% 78%,#ffc28758,transparent 70%)
-}
-.arrival-reveal{display:none;overflow:hidden}
-@media(prefers-reduced-motion:no-preference){
-  .hotel-atmosphere span{transition:opacity .62s ease}
-  .entry-light{animation:entry-breathe 8s ease-in-out infinite alternate}
-  .pavement-light{animation:street-shimmer 10s ease-in-out infinite alternate}
-  .sky-light{animation:sky-drift 19s ease-in-out infinite alternate}
-  .arrival-reveal{display:flex;visibility:hidden;animation:arrival-visibility .84s step-end}
-  .arrival-reveal span{
-    width:50%;height:100%;background:linear-gradient(90deg,#21130ecc,#402819ba 84%,#9d744ab3 99%,#ecc6948c);
-    animation:doors-open .84s cubic-bezier(.32,.06,.22,1) both;
-    --open-distance:-103%
-  }
-  .arrival-reveal span+span{background:linear-gradient(270deg,#21130ecc,#402819ba 84%,#9d744ab3 99%,#ecc6948c);--open-distance:103%}
-  @keyframes arrival-visibility{from{visibility:visible}to{visibility:hidden}}
-  @keyframes doors-open{0%{transform:translateX(0);opacity:.84}76%{opacity:.37}100%{transform:translateX(var(--open-distance));opacity:0}}
-  @keyframes entry-breathe{from{transform:scale(.95)}to{transform:scale(1.04)}}
-  @keyframes street-shimmer{from{transform:scaleX(.88)}to{transform:translateX(2%) scaleX(1.05)}}
-  @keyframes sky-drift{from{transform:translateX(-12%)}to{transform:translateX(14%)}}
-  #property:has(dialog[open]) .hotel-atmosphere span{animation-play-state:paused}
-}
 
-.property-top,.property-bottom{color:var(--linden-ivory)}
-.glass{background:color-mix(in srgb,var(--linden-walnut) 92%,transparent);border-color:var(--linden-brass-line);color:var(--linden-ivory)}
-.number{color:var(--linden-ivory);border-color:var(--linden-brass)}
+/* The hotel at two times of day. The room targets never move. */
+#property{background:#44362d}
+#property[data-light=night]{background:#111c28}
+.backdrop{background:radial-gradient(ellipse at 50% 18%,#8c9b9e,#52463d 58%,#2e251f)}
+#property[data-light=night] .backdrop{background:radial-gradient(ellipse at 50% 10%,#263c56,#1c252e 52%,#121617)}
+.facade-image,.facade-shade{position:absolute;inset:0;pointer-events:none}
+.facade-night{opacity:0}.facade-night img:not([src]){visibility:hidden}
+.scene[data-light=night] .facade-night{opacity:1}
+.scene[data-light=night] .facade-day{opacity:0}
+.facade-shade{background:linear-gradient(to bottom,#19191321,transparent 23%,transparent 75%,#1d150d33)}
+.property-top{padding-bottom:30px;background:linear-gradient(#151d20df,#151d206b 57%,transparent)}
+.property-top nav{width:min(100%,1440px);margin-inline:auto}
+.property-name{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;text-align:center}
+.property-top h1{font:500 clamp(23px,3vw,39px)/1 var(--linden-display);letter-spacing:-.04em;margin:0;color:var(--linden-ivory);white-space:nowrap}
+.property-name p{margin:3px 0 0;color:#efe0c2;text-transform:uppercase;letter-spacing:.16em;font:700 9px/1.5 system-ui,sans-serif;letter-spacing:.16em}
+.glass{color:var(--linden-ivory);border:1px solid #e0c19870;background:#1b2225e0;border-radius:7px;min-height:44px}
+.glass:hover{background:#33383a}.glass:focus-visible{outline-color:#ffdd9b}
+.light-switch{display:flex;align-items:center;gap:1px;padding:3px;border:1px solid #d1b88c69;background:#171d20f0;border-radius:8px;pointer-events:auto}
+.light-switch .glass{border:0;background:transparent;min-height:39px;padding:5px 11px;color:#f1e7d5}
+.light-switch .glass[aria-pressed=true]{background:#ebd5aa;color:#292218}
+.light-switch .glass:not([aria-pressed=true]):hover{background:#ffffff26}
+.number{padding:2px 5px;border:1px solid var(--linden-brass);background:#2e2119ed;color:var(--linden-ivory);border-radius:5px;box-shadow:0 2px 6px #1e140c90;font-variant-numeric:tabular-nums}
 .window.dirty .indicator,.legend .dirty{background:var(--linden-dirty)}
 .window.occupied .indicator,.legend .occupied{background:var(--linden-occupied)}
 .window.ready .indicator,.legend .ready{background:var(--linden-ready)}
+.property-bottom{background:linear-gradient(transparent,#151a1bce 35%,#151a1bed);color:var(--linden-ivory)}
+.property-tip{font-size:12px}
+.lighting-note{position:absolute;z-index:2;top:calc(60px + env(safe-area-inset-top,0px));right:12px;max-width:calc(100% - 24px);background:#1c2127;color:#fff0d6;border:1px solid #c8a77a80;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none}
+@media(max-width:640px){
+ .property-name{top:calc(60px + env(safe-area-inset-top,0px))}
+ .property-top{padding-bottom:43px}.property-top h1{font-size:25px}
+ .light-switch .glass{padding-inline:8px}
+ .lighting-note{top:auto;bottom:86px}
+}
+@media(orientation:landscape) and (max-height:400px){
+ .property-name{display:none}.property-top{padding-bottom:10px}
+ .light-switch .glass{min-height:35px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .facade-image{transition:opacity .46s ease}
+ .facade-day .hotel-photo{animation:arrive .76s cubic-bezier(.23,.61,.36,1) both}
+ @keyframes arrive{from{scale:1.032;opacity:.56}to{scale:1;opacity:1}}
+ .window .number{transition:background .18s,color .18s,transform .18s}
+ .window:hover .number,.window:focus-visible .number{transform:translateY(-2px)}
+}
+@media(orientation:portrait){
+  .facade-image{mask-image:linear-gradient(transparent,#000 3%,#000 97%,transparent)}
+}
+.facade-shade::after{
+  content:"";position:absolute;inset:83% 19% 0;opacity:0;
+  background:radial-gradient(ellipse at 50% 52%,#ecc38c35,transparent 67%);
+  mix-blend-mode:screen
+}
+.scene[data-light=night] .facade-shade::after{opacity:.6}
+@media(prefers-reduced-motion:no-preference){
+  .scene[data-light=night] .facade-shade::after{animation:reflection 9s ease-in-out infinite alternate}
+  @keyframes reflection{from{transform:scaleX(.91);opacity:.36}to{transform:scaleX(1.06);opacity:.67}}
+}

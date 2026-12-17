@@ -51,6 +51,27 @@ def init():
                     ON CONFLICT(sid) DO UPDATE SET revision=revision+1;
                     END""")
 
+        # Retire old stay work left open by previous releases, while retaining its history.
+        vacant=db.execute("""SELECT DISTINCT m.sid,m.room FROM messages m
+            JOIN rooms r ON r.sid=m.sid AND r.number=m.room
+            WHERE r.status!='occupied' AND m.status IN ('review','filed')""").fetchall()
+        for sid,number in vacant:
+            archive_stay_requests(db,sid,number,"Room was already vacant.")
+
+def archive_stay_requests(db,sid,number,reason="Guest checked out."):
+    # Retiring a request is not a claim that the guest's request was fulfilled.
+    db.execute("""UPDATE tasks SET done=1 WHERE sid=? AND room=? AND done=0 AND kind!='cleaning'
+        AND message_id IN (SELECT id FROM messages WHERE sid=? AND room=? AND status IN ('review','filed'))""",
+        (sid,number,sid,number))
+    db.execute("""UPDATE messages SET status='archived',reason=?
+        WHERE sid=? AND room=? AND status IN ('review','filed')""",(reason,sid,number))
+
+def require_occupied(db,sid,number):
+    current=room(db,sid,number)
+    if current["status"]!="occupied":
+        raise Problem(409,"Only occupied rooms can receive guest requests.")
+    return current
+
 def today():
     return dt.datetime.now(dt.timezone.utc).date().isoformat()
 
@@ -87,6 +108,7 @@ def action(db,sid,number,op,body):
         if row["status"]!="occupied":
             raise Problem(409,"Only an occupied room can check out.")
         db.execute("UPDATE rooms SET status='dirty',guest=NULL WHERE sid=? AND number=?",(sid,number))
+        archive_stay_requests(db,sid,number)
         clean_task(db,sid,number)
         return
     if row["status"]!="dirty":
@@ -129,6 +151,7 @@ def booking(db,sid,b):
     status="dirty" if kind=="checkout" else "occupied"
     db.execute("UPDATE rooms SET status=?,guest=NULL,event_at=? WHERE sid=? AND number=?",(status,at,sid,num))
     if kind=="checkout":
+        archive_stay_requests(db,sid,num)
         clean_task(db,sid,num)
     else:
         db.execute("UPDATE tasks SET done=1 WHERE sid=? AND room=? AND kind='cleaning' AND done=0",(sid,num))
@@ -216,7 +239,7 @@ def guest_request(sid,num,b):
     raw=raw.strip()
     with db_open() as db:
         db.execute("BEGIN IMMEDIATE")
-        room(db,sid,num)
+        require_occupied(db,sid,num)
         ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?)",(sid,num,raw,"Saved before AI processing.")).lastrowid
         window=" FROM messages WHERE claimed=1 AND created>=datetime('now','-1 hour')"
         within=(db.execute("SELECT count(*)"+window).fetchone()[0]<60 and
@@ -245,6 +268,7 @@ def review(db,sid,ident,b):
         raise Problem(404,"Request not found.")
     if m["status"]!="review":
         raise Problem(409,"This message was already reviewed.")
+    require_occupied(db,sid,m["room"])
     op=b.get("action")
     note=b.get("note")
     if op=="record" and isinstance(note,str) and 2<=len(note.strip())<=300:
@@ -256,7 +280,7 @@ def review(db,sid,ident,b):
         raise Problem(422,"Add a staff note or choose Dismiss.")
     db.execute("UPDATE messages SET status=?,reason=NULL WHERE id=?",(status,ident))
 
-ASSETS={"/linden-theme.css":("linden-theme.css","text/css"),"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp"),"/linden-facade-portrait.webp":("linden-facade-portrait.webp","image/webp")}
+ASSETS={"/linden-night-portrait.webp":("linden-night-portrait.webp","image/webp"),"/linden-night-small.webp":("linden-night-small.webp","image/webp"),"/linden-night.webp":("linden-night.webp","image/webp"),"/linden-day-portrait.webp":("linden-day-portrait.webp","image/webp"),"/linden-day-small.webp":("linden-day-small.webp","image/webp"),"/linden-day.webp":("linden-day.webp","image/webp"),"/linden-theme.css":("linden-theme.css","text/css"),"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp"),"/linden-facade-portrait.webp":("linden-facade-portrait.webp","image/webp")}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,result,kind="application/json"):

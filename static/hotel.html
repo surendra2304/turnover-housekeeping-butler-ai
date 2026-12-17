@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#24160f"><title>Linden House · Hotel view</title>
-<link rel="stylesheet" href="/linden-theme.css?v=1">
-<link rel="stylesheet" href="/hotel.css?v=6"><script src="/hotel.js?v=6" defer></script>
+<link rel="stylesheet" href="/linden-theme.css?v=2">
+<link rel="stylesheet" href="/hotel.css?v=7"><script src="/hotel.js?v=7" defer></script>
 </head>
 <body>
 <main id="property" aria-labelledby="property-title" data-light="day">
 <div class="backdrop" aria-hidden="true"></div>
 <section class="scene facade-photo" id="scene" aria-label="Hotel building with ten room windows" data-light="day">
-<picture>
-<source media="(orientation: portrait)" srcset="/linden-facade-portrait.webp">
-<img class="hotel-photo" src="/linden-facade.webp" srcset="/linden-facade-small.webp 768w, /linden-facade.webp 1440w" sizes="(orientation: portrait) 100vw, (max-width: 1440px) 100vw, 1440px" alt="" width="1536" height="1024" fetchpriority="high" decoding="async">
+<picture class="facade-image facade-day">
+<source media="(orientation: portrait)" srcset="/linden-day-portrait.webp">
+<img class="hotel-photo" src="/linden-day.webp" srcset="/linden-day-small.webp 768w, /linden-day.webp 1440w" sizes="(orientation: portrait) 100vw, (max-width: 1440px) 100vw, 1440px" alt="" width="1440" height="960" fetchpriority="high" decoding="async">
 </picture>
-<div class="hotel-atmosphere" aria-hidden="true">
-  <span class="entry-light"></span><span class="pavement-light"></span><span class="sky-light"></span>
-</div>
-<div class="arrival-reveal" aria-hidden="true"><span></span><span></span></div>
+<picture class="facade-image facade-night" aria-hidden="true">
+<source media="(orientation: portrait)" data-srcset="/linden-night-portrait.webp">
+<img class="hotel-photo" data-src="/linden-night.webp" data-srcset="/linden-night-small.webp 768w, /linden-night.webp 1440w" sizes="(orientation: portrait) 100vw, (max-width: 1440px) 100vw, 1440px" alt="" width="1440" height="960" decoding="async">
+</picture>
+<div class="facade-shade" aria-hidden="true"></div>
 <section class="photo-floor photo-upper" aria-label="Second floor"><div id="upper"></div></section>
 <section class="photo-floor photo-lower" aria-label="First floor"><div id="lower"></div></section>
 </section>
@@ -25,11 +26,15 @@
 <nav aria-label="Hotel view controls">
 <a class="glass" id="board-link" href="/" aria-label="Back to the housekeeping board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg> Staff board</a>
 <div class="view-controls">
-<button id="light" class="glass" aria-pressed="false" type="button"><span aria-hidden="true">◐</span> Evening view</button>
+<div class="light-switch" role="group" aria-label="Facade lighting">
+<button id="day" class="glass" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg> Day</button>
+<button id="night" class="glass" aria-pressed="false" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M20.6 15.4A8.9 8.9 0 0 1 8.6 3.4a9 9 0 1 0 12 12Z"/></svg> Night</button>
+</div>
 </div>
 </nav>
-<h1 id="property-title">Linden House</h1>
+<div class="property-name"><h1 id="property-title">Linden House</h1><p>Hotel view</p></div>
 </header>
+<p id="lighting-note" class="lighting-note" role="status" hidden></p>
 <div class="property-bottom">
 <p class="property-tip">Tap a room number to manage it.</p>
 <ul class="legend" aria-label="Room statuses"><li><i class="dirty"></i>Needs cleaning</li><li><i class="occupied"></i>Occupied</li><li><i class="ready"></i>Ready</li></ul>

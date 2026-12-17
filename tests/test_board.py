@@ -157,6 +157,41 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(b["messages"][0]["status"],"review")
         self.assertIsNone(app.extract({"review":False,"items":[{"kind":"amenity","quote":"ten extra towels"}]},"May I have towels?")[0])
 
+
+    def test_vacant_rooms_cannot_receive_requests(self):
+        with patch.object(app,"classify") as classifier:
+            for number in (102,103):
+                code,result=self.call(f"/api/rooms/{number}/requests",{"message":"Extra towels please"})
+                self.assertEqual((code,result["error"]),(409,"Only occupied rooms can receive guest requests."))
+            classifier.assert_not_called()
+        _,board=self.call("/api/board")
+        self.assertEqual(board["messages"],[])
+
+    def test_checkout_archives_guest_work_preserving_history(self):
+        with patch.object(app,"classify",side_effect=[([("amenity","extra towels")],None),(None,"Staff review")]):
+            for message in ("extra towels","Can someone help?"):
+                self.assertEqual(self.call("/api/rooms/104/requests",{"message":message})[0],200)
+        status,board=self.call("/api/rooms/104/checkout",{})
+        self.assertEqual(status,200)
+        self.assertEqual({(m["original"],m["status"]) for m in board["messages"]},
+                         {("extra towels","archived"),("Can someone help?","archived")})
+        self.assertEqual([t["kind"] for t in board["tasks"] if t["room"]==104 and not t["done"]],["cleaning"])
+        message=board["messages"][0]["id"]
+        self.assertEqual(self.call(f"/api/requests/{message}/review",{"action":"record","note":"Old work"})[0],409)
+
+    def test_late_ai_reply_does_not_leak_into_next_stay(self):
+        def finish_after_checkout(_):
+            for kind,at in (("checkout","09:00"),("checkin","10:00")):
+                status,b=self.call("/api/booking-events",{"event_id":kind,"type":kind,"room":104,
+                                                         "occurred_at":f"2027-01-10T{at}:00Z"})
+                self.assertEqual((status,b["outcome"]),(200,"applied"))
+            return [("amenity","extra towels")],None
+        with patch.object(app,"classify",side_effect=finish_after_checkout):
+            status,board=self.call("/api/rooms/104/requests",{"message":"extra towels"})
+        self.assertEqual((status,board["submitted_message"]["status"],self.status(board,104)),(200,"archived","occupied"))
+        self.assertFalse(any(t["room"]==104 and not t["done"] for t in board["tasks"]))
+        self.assertEqual(board["messages"][0]["original"],"extra towels")
+
     def test_separate_visitors(self):
         self.call("/api/rooms/101/checkout",{})
         self.cookie=""
@@ -169,3 +204,4 @@ class BoardTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+

@@ -59,3 +59,59 @@ main{padding-top:28px}.intro{padding-bottom:12px;margin-bottom:14px;border:0;ali
 .lane.dirty .dot{background:var(--linden-dirty)}
 .lane.occupied .dot{background:var(--linden-occupied)}
 .lane.ready .dot{background:var(--linden-ready)}
+
+/* Linden House operations: quiet typography, one queue, and clear room actions. */
+:root{--paper:#f3f2ec;--surface:#fffdf7;--line:#d9ded4;--ink:#182c24;--focus:#276d52}
+.masthead{background:linear-gradient(103deg,#102d25,#1b3d33);box-shadow:0 4px 15px #102d2510}
+.mast-inner{min-height:66px;gap:11px}
+.mast-inner p{font:500 21px/1 var(--linden-display);letter-spacing:-.025em}
+.mast-inner p span{font:700 9px/1.25 system-ui,sans-serif;letter-spacing:.15em;color:#e3dbc4}
+.mast-inner .mark{border-radius:50%;width:39px;height:39px}
+.hotel-link{min-height:42px;padding:0 13px;border:1px solid #af966785;border-radius:6px;font-size:12px}
+.hotel-link:hover{background:#ffffff14;text-decoration:none}
+main{padding-top:23px}
+.intro{align-items:end;gap:16px;padding:0 0 15px;margin:0 0 17px;border-bottom:1px solid #d8ddcf}
+.section-kicker{color:#6b5938;font-size:10px;font-weight:750;letter-spacing:.15em;text-transform:uppercase;margin:0 0 6px}
+.intro h1{font:500 clamp(39px,6vw,57px)/.96 var(--linden-display);letter-spacing:-.053em}
+.intro .subhead{color:#516056;margin-top:7px;max-width:none}
+.board-at-a-glance{list-style:none;display:flex;flex-wrap:wrap;gap:8px 13px;margin:0;padding:0;color:#48564e}
+.board-at-a-glance li{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.board-at-a-glance strong{color:#182c24;font-variant-numeric:tabular-nums}
+.metric-dot{width:7px;height:7px;border-radius:50%;background:var(--linden-ready)}
+.metric-dot.dirty{background:var(--linden-dirty)}.metric-dot.occupied{background:var(--linden-occupied)}
+.messages{margin:0 0 23px;border:1px solid #d9ddcf;border-left:3px solid #a17e46;border-radius:9px;padding:15px 17px;background:var(--surface);box-shadow:0 3px 8px #1e392611}
+.inbox-title{display:flex;align-items:center;gap:11px;min-width:0}
+.inbox-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;color:#765932;background:#f2e9d9;border:1px solid #ecdfc9;border-radius:7px}
+.inbox-icon svg{width:21px;height:21px}
+.inbox-head h2{color:#19352b;font-size:19px}
+.inbox-head .guest{background:var(--linden-forest);border-color:var(--linden-forest);border-radius:7px;padding-inline:12px}
+.messages .message{border-top:0;margin:8px 0 0;padding:10px 12px;background:#f3f5ed;border-radius:7px}
+.messages .review-needed{background:#f8efd9;border-inline-start:2px solid #a97b35}
+.rooms-intro{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 9px}
+.rooms-intro h2{font:500 27px/1.1 var(--linden-display);letter-spacing:-.035em}
+.rooms-intro span{font-size:11px;color:var(--muted);letter-spacing:.035em}
+.room-groups{gap:15px}
+.lane{border-radius:9px;border:1px solid #d7ddd2;box-shadow:0 3px 7px #152d2210;padding:0 10px 5px}
+.lane-head{min-height:57px;border-color:#dbe0d6;padding:11px 5px}
+.lane-head h2{font-size:16px}.lane-caption{color:#526255}
+.room{min-height:61px;grid-template-columns:32px minmax(0,1fr) auto;gap:8px}
+.room-icon{border-radius:6px;background:#edf0e9}
+.room-name strong{font-size:15px}.room-meta{font-size:12px}
+.room-action{padding:6px 7px;border-radius:6px}
+.priority{border-radius:6px;background:#f7eed9;border-inline-start:2px solid #ae874e}
+.priority:hover,.priority:focus-visible{border-radius:6px}
+.priority .room-action{border-radius:6px}
+footer{display:flex;justify-content:space-between;gap:9px;padding-top:14px;margin-top:23px;border-top:1px solid var(--line)}
+footer span:first-child{font:500 15px var(--linden-display);color:#385346}
+@media(max-width:700px){
+ main{padding-top:17px}.mast-inner{min-height:59px}
+ .intro{display:block;padding-bottom:12px;margin-bottom:12px}
+ .intro h1{font-size:39px}.intro .subhead{font-size:12px}
+ .board-at-a-glance{gap:5px 13px;margin-top:9px}
+ .board-at-a-glance li{font-size:11px;gap:4px}
+ .messages{margin-bottom:17px;padding:11px 12px}
+ .inbox-title{gap:7px}.inbox-icon{width:31px;height:31px}.inbox-icon svg{width:17px;height:17px}
+ .inbox-head h2{font-size:16px}.inbox-head .help{font-size:11px}.inbox-head .guest{padding-inline:8px}
+}
+@media(max-width:350px){.intro h1{font-size:35px}.inbox-icon{display:none}.board-at-a-glance{gap:5px 9px}}
+.hotel-link svg{width:14px;height:14px;color:var(--linden-brass)}

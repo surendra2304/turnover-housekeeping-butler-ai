@@ -8,3 +8,9 @@
   --linden-occupied:#668fb3;
   --linden-ready:#4b9374;
 }
+:root{
+  --linden-display:Georgia,"Times New Roman",serif;
+  --linden-forest:#173a31;
+  --linden-pale:#f4f0e7;
+  --linden-trim:#ded8ca;
+}
