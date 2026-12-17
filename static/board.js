@@ -1,7 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q);
 const bedLabel=value=>({King:'King bed',Queen:'Queen bed',Twin:'Two single beds'})[value]||value;
-let board=null, busy=false, highlighted=null, toastTimer;
+let board=null, busy=false, highlighted=null, toastTimer, openRoomNumber=null;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
 const publicBoard=new URLSearchParams(location.search).get('practice')!=='1';
@@ -119,7 +119,7 @@ async function load(){
   catch(e){notice($('main'),e.message,true);if(!board)$('#content').replaceChildren(btn('Could not load rooms. Try again',load))}
   finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
-function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
+function drawer(title){openRoomNumber=null;const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
 function requestRecord(id){
   const m=board.messages.find(x=>x.id===id);if(!m)return;
   const p=drawer('Room '+m.room+' · Request record');
@@ -152,6 +152,7 @@ async function save(path,body,finish){
 }
 function room(number,requestId){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
+  openRoomNumber=number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
   brief.append(el('p',[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
@@ -226,7 +227,27 @@ async function syncShift(){
   polling=true;const token=shiftKey, epoch=actionEpoch;
   try{
     const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey||epoch!==actionEpoch){boardTag=null;return}const v=JSON.stringify(data);
-    if(!busy&&token===shiftKey&&v!==versions){board=data;versions=v;render();notice($('main'),'')}
+    if(!busy&&token===shiftKey&&v!==versions){
+      const number=$('#dialog').open?openRoomNumber:null;
+      const view=(b,n)=>JSON.stringify([
+        b.rooms.find(r=>r.number===n),b.today,b.cleaners,
+        b.tasks.filter(t=>t.room===n&&!t.done),
+        b.messages.filter(m=>m.room===n&&(m.status==='filed'||m.status==='review'))
+      ]);
+      const changed=number!=null&&board&&data.rooms.some(r=>r.number===number)&&view(board,number)!==view(data,number);
+      board=data;versions=v;render();notice($('main'),'');
+      if(changed){
+        const d=$('#dialog'), oldFocus=document.activeElement, scroll=d.scrollTop;
+        room(number);
+        d.scrollTop=scroll;
+        if(oldFocus&&!oldFocus.isConnected){
+          const heading=$('#dialog-title');
+          heading.tabIndex=-1;
+          heading.focus({preventScroll:true});
+        }
+        notice($('#drawer'),'Room updated from the shared board.');
+      }
+    }
   }catch(e){if(!busy&&token===shiftKey)notice($('main'),e.message,true)}
   finally{polling=false}
 }
