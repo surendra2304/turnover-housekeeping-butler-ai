@@ -71,7 +71,6 @@ function render(){
   $('#content').replaceChildren(grid);
   $('.room-links').hidden=false;
   applyRoomFilter();
-  drawBuilding();
   const totals={dirty:0,occupied:0,ready:0};
   for(const r of board.rooms)totals[r.status]++;
   for(const [key,value] of Object.entries(totals))$('#count-'+key).textContent=value;
@@ -297,60 +296,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift(
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
 $('#guest').onclick=()=>guest();
 $('#board-mode').textContent=shiftKey?'Shared shift':publicBoard?'Shared demo':'Practice board';
-const options = new URLSearchParams(location.search);
-const legacyBuilding = /^\/hotel\/?$/.test(location.pathname);
-if(legacyBuilding){
- const url=new URL(location.href);url.pathname='/';url.searchParams.set('view','building');
- history.replaceState(history.state,'',url);
-}
-const buildingTargets=new Map();
-function drawBuilding(){
- if(!board || $('#building').hidden)return;
- const overlay=$('#building-targets');
- for(const r of board.rooms){
-  let b=buildingTargets.get(r.number);
-  if(!b){
-   b=btn('',()=>room(r.number),'building-window');
-   b.dataset.room=r.number;b.id='building-room-'+r.number;
-   const plaque=el('span',null,'building-number'), dot=el('i',null,'metric-dot');
-   dot.setAttribute('aria-hidden','true');plaque.append(dot,el('span',r.number));b.append(plaque);
-   overlay.append(b);buildingTargets.set(r.number,b);
-  }
-  b.className='building-window '+r.status;
-  b.setAttribute('aria-label','Room '+r.number+', '+status[r.status]);
- }
-}
-function loadPicture(id){
- const picture=$(id);
- for(const s of picture.querySelectorAll('[data-srcset]'))if(!s.getAttribute('srcset'))s.setAttribute('srcset',s.dataset.srcset);
- const img=picture.querySelector('img');
- if(!img.getAttribute('src'))img.src=img.dataset.src;
- return img;
-}
-function selectView(view){
- const isBuilding=view==='building';
- $('#building').hidden=!isBuilding;
- $('#room-list').hidden=isBuilding;
- document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
- if(isBuilding){loadPicture('#building-day');drawBuilding()}
-}
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>selectView(b.dataset.view)));
-$('#light-toggle').addEventListener('click',async()=>{
- const scene=$('#building-scene'), button=$('#light-toggle'), message=$('#lighting-note');
- if(scene.dataset.light==='night'){scene.dataset.light='day';button.textContent='Night view';return;}
- button.disabled=true;
- try{
-  await loadPicture('#building-night').decode();
-  scene.dataset.light='night';button.textContent='Day view';message.hidden=true;
- }catch{
-  const picture=$('#building-night');
-  for(const s of picture.querySelectorAll('[srcset]'))s.removeAttribute('srcset');
-  picture.querySelector('img').removeAttribute('src');
-  message.textContent='Night view could not load. Try again.';message.hidden=false;
- }finally{button.disabled=false}
-});
-if(legacyBuilding || options.get('view')==='building')selectView('building');
+const hotelUrl=new URL('/hotel',location.href);
+if(!publicBoard)hotelUrl.searchParams.set('practice','1');
+if(shiftKey)hotelUrl.hash=new URLSearchParams({shift:shiftKey}).toString();
+$('#hotel-link').href=hotelUrl.pathname+hotelUrl.search+hotelUrl.hash;
 load().then(()=>{
- const selectedRoom=options.get('room');
+ const selectedRoom=new URLSearchParams(location.search).get('room');
  if(/^\d{3}$/.test(selectedRoom||'')&&board?.rooms.some(r=>r.number===Number(selectedRoom)))room(Number(selectedRoom));
 });
+
