@@ -155,14 +155,14 @@ async function save(path,body,finish){
 function room(number,requestId){
   const r=board.rooms.find(r=>r.number===number);
   const focused=tasks(number).filter(t=>t.message_id===requestId);
-  const requestOnly=r.status==='dirty'&&requestId!=null&&!(focused.length&&focused.every(turnoverNote));
+  const requestOnly=requestId!=null&&!(r.status==='dirty'&&focused.length&&focused.every(turnoverNote));
   const p=drawer((requestOnly?'Guest request · Room ':'Room ')+number),base='/api/rooms/'+number;
   openRoomNumber=number;openRequestId=requestId??null;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
   const roomDetails=[bedLabel(r.category),r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · ');
   if(roomDetails)brief.append(el('p',roomDetails,'help'));
-  p.append(brief);
+  if(!requestOnly)p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>{
     if(op!=='clean'){room(number);return}
     $('#dialog').close();
@@ -187,12 +187,10 @@ function room(number,requestId){
     }
   }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'),
     group(btn('Check in',()=>go('checkin'),'primary')));
-  if(!requestOnly)p.append(work);
-  if(r.status==='dirty'&&!requestOnly)return;
-  if(!requestOnly)p.append(el('h3','Guest requests & notes'));
+  if(!requestOnly){p.append(work);return;}
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
   if(ns.length){
-    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed'&&(!requestOnly||m.id===requestId))){
+    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed'&&m.id===requestId)){
       const items=ns.filter(t=>t.message_id===m.id);if(!items.length)continue;
       const card=el('section',null,'work-step'),heading=el('h3','Guest request');heading.tabIndex=-1;
       const list=el('ul',null,'notes'),owner=items.find(t=>t.assignee)?.assignee;
@@ -201,7 +199,7 @@ function room(number,requestId){
       const endpoint='/api/requests/'+m.id;
       if(owner){
         if(items.some(t=>t.kind==='manual'))card.append(el('p','If the request is unclear, confirm what the guest needs before completing it.','help'));
-        card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>room(number)),'secondary')));
+        card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>{$('#dialog').close();$('#guest').focus({preventScroll:true});}),'secondary')));
       }else{
         const who=select([['','Select your name'],...board.cleaners.map(n=>[n,n])],'');
         const claim=btn('Claim request',()=>save(endpoint+'/claim',{assignee:who.value},()=>room(number,m.id)),'primary');
@@ -209,13 +207,10 @@ function room(number,requestId){
         card.append(el('p','Claim the request, then mark it complete after the work is done.','help'),field('Your name',who),group(claim));
       }
       p.append(card);
-      if(requestId===m.id)requestAnimationFrame(()=>{heading.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})});
+      if(requestId===m.id)requestAnimationFrame(()=>heading.focus({preventScroll:true}));
     }
   }
-  if(requestOnly){if(!ns.some(t=>t.message_id===requestId))p.append(el('p','This request is no longer open.','help'));return;}
-  if(!ns.length)p.append(el('p','No open guest requests.','help'));
-  for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
-  p.append(group(btn('Guest request',()=>guest(number))));
+  if(!ns.some(t=>t.message_id===requestId))p.append(el('p','This request is no longer open.','help'));
 }
 function requestChoices(){return [...board.rooms].sort((a,b)=>a.number-b.number).map(r=>[r.number,'Room '+r.number+' · '+status[r.status]])}
 function guest(number){

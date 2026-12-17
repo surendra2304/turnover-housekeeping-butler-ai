@@ -115,3 +115,18 @@ footer span:first-child{font:500 15px var(--linden-display);color:#385346}
 }
 @media(max-width:350px){.intro h1{font-size:35px}.inbox-icon{display:none}.board-at-a-glance{gap:5px 9px}}
 .hotel-link svg{width:14px;height:14px;color:var(--linden-brass)}
+
+/* Keep room and request sheets compact and stop scroll chaining to the board. */
+html:has(#dialog[open]),body:has(#dialog[open]){overflow:hidden;overscroll-behavior:none}
+#dialog{max-height:calc(100dvh - 12px);overscroll-behavior:contain}
+#dialog::backdrop{touch-action:none}
+#drawer .work-step{margin:6px 0 0}
+#drawer .notes,#drawer .help{overflow-wrap:anywhere}
+#drawer .dialog-head button{min-height:44px}
+@media(max-width:680px){
+ #drawer{padding:12px 16px max(12px,env(safe-area-inset-bottom,0px))}
+ #drawer .dialog-head{margin-bottom:9px;padding-bottom:6px}
+ #drawer .room-brief{margin-bottom:6px}
+ #drawer .work-step{padding:10px}
+ #drawer .field{margin:8px 0}
+}
