@@ -162,7 +162,9 @@ function renderDetail(){
   const state=node('span',statuses[room.status],'detail-state '+room.status);
   const body=$('#detail-body');
   const beds={King:'King bed',Queen:'Queen bed',Twin:'Two single beds'};
-  body.replaceChildren(state,node('p',(beds[room.category]||room.category)+(room.arrival===data.today?' · Arrival today':''),'detail-line'));
+  body.replaceChildren(state);
+  const roomDetails=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
+  if(roomDetails)body.append(node('p',roomDetails,'detail-line'));
   if(room.guest)body.append(node('p','Guest: '+room.guest,'detail-line'));
   body.append(node('p',clean?(clean.assignee?'Assigned cleaner: '+clean.assignee:'Assigned cleaner: Unassigned'):'No open cleaning assignment.','detail-line'));
   const section=node('section',null,'task-section');section.append(node('h3','Open work'));

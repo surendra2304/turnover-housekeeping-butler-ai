@@ -1,6 +1,6 @@
 'use strict';
 const $=q=>document.querySelector(q);
-const bedLabel=value=>({King:'King bed',Queen:'Queen bed',Twin:'Two single beds'})[value]||value;
+const bedLabel=value=>value==='Suite'?'':({King:'King bed',Queen:'Queen bed',Twin:'Two single beds'})[value]||value;
 let board=null, busy=false, highlighted=null, toastTimer, openRoomNumber=null;
 function toast(value){const message=$('#action-toast');clearTimeout(toastTimer);message.textContent=value;message.classList.add('shown');toastTimer=setTimeout(()=>{message.classList.remove('shown');message.textContent=''},3800)}
 const startingHash=new URLSearchParams(location.hash.slice(1));
@@ -37,7 +37,7 @@ function render(){
       title.append(el('strong','Room '+r.number));
       if(priority)title.append(el('span','Arrival today','arrival'));
       const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
-      main.append(title,el('span',bedLabel(r.category)+' · '+subtitle,'room-meta'));
+      main.append(title,el('span',[bedLabel(r.category),subtitle].filter(Boolean).join(' · '),'room-meta'));
       if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
       const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
       const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
@@ -155,7 +155,8 @@ function room(number,requestId){
   openRoomNumber=number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
-  brief.append(el('p',[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
+  const roomDetails=[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · ');
+  if(roomDetails)brief.append(el('p',roomDetails,'help'));
   p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>{
     if(op!=='clean'){room(number);return}
