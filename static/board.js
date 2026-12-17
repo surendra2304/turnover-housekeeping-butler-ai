@@ -146,7 +146,8 @@ async function save(path,body,finish){
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
-    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):(path.endsWith('/claim')||path.endsWith('/review')&&body.action==='claim')?'Request claimed.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
+    if(receipt?.processing)refreshGuestResult(receipt.id);
+    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.processing?'Request saved. Gemini is checking it.':receipt.status==='filed'?'Request saved. The tasks are under Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):(path.endsWith('/claim')||path.endsWith('/review')&&body.action==='claim')?'Request claimed.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
     if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
@@ -232,7 +233,7 @@ function guest(number){
     const r=chosenRoom();if(!r)return;
     const message=a.value.trim();
     if(!message){notice(p,'Enter a guest message.',true);return;}
-    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied'},()=>{
+    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied',background:true},()=>{
       $('#dialog').close();
       $('#guest').focus({preventScroll:true});
     });
@@ -255,8 +256,16 @@ function review(id){
     el('p','Read the original before claiming. If it’s unclear, confirm what the guest needs before completing it.','help'),
     field('Your name',who),group(claim),more);
 }
-async function syncShift(){
-  if((!publicBoard&&!shiftKey)||busy||polling||document.hidden)return;
+function refreshGuestResult(id,remaining=7){
+  setTimeout(async()=>{
+    const pending=()=>board?.messages.some(m=>m.id===id&&m.reason==='No Gemini result yet. Staff can act on the original if needed.'&&m.status==='review');
+    if(!pending())return;
+    await syncShift(true);
+    if(remaining>1&&pending())refreshGuestResult(id,remaining-1);
+  },1600);
+}
+async function syncShift(force=false){
+  if((!force&&!publicBoard&&!shiftKey)||busy||polling||document.hidden)return;
   polling=true;const token=shiftKey, epoch=actionEpoch;
   try{
     const data=await request('/api/board',undefined,true);if(!data)return;if(busy||token!==shiftKey||epoch!==actionEpoch){boardTag=null;return}const v=JSON.stringify(data);

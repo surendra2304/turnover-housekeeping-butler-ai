@@ -74,6 +74,7 @@ async function saveRoom(path, payload, resultMessage){
   const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests')||path.endsWith('/review')&&!claimedId)&&selected===number&&$('#room-detail').open;
   if(closeOnSuccess){selected=null;$('#room-detail').close()}
   data=result;etag='';controlsKey='';render();
+  if(receipt?.processing)refreshGuestResult(receipt.id);
   if(closeOnSuccess){
    $('#connection').textContent=typeof resultMessage==='function'?resultMessage(receipt):resultMessage;
    windows.get(number)?.focus({preventScroll:true});
@@ -150,7 +151,7 @@ function renderControls(room,clean,reviewMessages,open){
  const form=node('form'), box=node('textarea');box.rows=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival},r=>r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival,background:true},r=>r?.processing?'Request saved. Gemini is checking it.':r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
  guest.append(disclosure('Log guest request',form));root.replaceChildren(work,guest);
 }
 
@@ -203,6 +204,14 @@ function render(){
    b.setAttribute('aria-label',['Room '+r.number,statuses[r.status],clean?.assignee?'Cleaner '+clean.assignee:clean?'Unassigned':null].filter(Boolean).join(', '));
  }
  if(selected!=null)renderDetail();
+}
+function refreshGuestResult(id,remaining=7){
+  setTimeout(async()=>{
+    const pending=()=>data?.messages.some(m=>m.id===id&&m.reason==='No Gemini result yet. Staff can act on the original if needed.'&&m.status==='review');
+    if(!pending())return;
+    await refresh();
+    if(remaining>1&&pending())refreshGuestResult(id,remaining-1);
+  },1600);
 }
 async function refresh(){
  if(loading||saving)return;loading=true;const epoch=actionEpoch;

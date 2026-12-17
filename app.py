@@ -251,7 +251,7 @@ def log_model_error(kind, started, status=None):
 def _request_model(request, started):
     # One retry for brief provider outages, inside the existing request budget.
     # Do not retry quota/auth errors or ignore a provider Retry-After directive.
-    deadline=started+18
+    deadline=started+8
     for attempt in range(2):
         try:
             with urllib.request.urlopen(request,timeout=max(.1,deadline-time.monotonic())) as response:
@@ -306,6 +306,41 @@ def classify(raw, settings=None, diagnostics=None):
             diagnostics["error_type"]=type(e).__name__
         return None,"AI couldn't process this message. The original is saved."
 
+AI_PENDING = "No Gemini result yet. Staff can act on the original if needed."
+AI_WORKERS = threading.BoundedSemaphore(4)
+
+
+def request_receipt(db,sid,ident,processing=False):
+    result=snapshot(db,sid)
+    result["submitted_message"]=next({"id":m["id"],"status":m["status"]}
+                                     for m in result["messages"] if m["id"]==ident)
+    if processing:
+        result["submitted_message"]["processing"]=True
+    return result
+
+
+def finish_guest_request(db,sid,num,ident,items,reason):
+    current=db.execute("SELECT status FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()
+    if current and current["status"]=="review":
+        if items:
+            db.executemany("INSERT INTO tasks(sid,room,kind,label,message_id) VALUES(?,?,?,?,?)",
+                           [(sid,num,k,q,ident) for k,q in items])
+        db.execute("UPDATE messages SET status=?,reason=? WHERE sid=? AND id=?",
+                   ("filed" if items else "review",reason,sid,ident))
+
+
+def classify_in_background(sid,num,ident,raw):
+    try:
+        try:
+            items,reason=classify(raw)
+        except Exception:
+            items,reason=None,"Gemini did not finish. Staff can handle the original."
+        with db_open(write=True) as db:
+            finish_guest_request(db,sid,num,ident,items,reason)
+    finally:
+        AI_WORKERS.release()
+
+
 def guest_request(sid,num,b):
     raw=b.get("message")
     if not isinstance(raw,str) or not 1<=len(raw.strip())<=600:
@@ -314,34 +349,42 @@ def guest_request(sid,num,b):
     pre_arrival=b.get("pre_arrival",False)
     if not isinstance(pre_arrival,bool):
         raise Problem(422,"Use an existing stay or mark the request as pre-arrival.")
+    background=b.get("background") is True
+    wrong_room=any(int(n)!=num for n in re.findall(r"\b(?:room|suite)\s*#?\s*(\d{3,4})\b",raw,re.I))
     with db_open(write=True) as db:
         vacant=room(db,sid,num)["status"]!="occupied"
         if vacant!=pre_arrival:
             if "pre_arrival" not in b:
                 raise Problem(409,"Only occupied rooms can receive guest requests.")
             raise Problem(409,"The room status changed. Reopen the request form and try again.")
-        ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?) RETURNING id",(sid,num,raw,"Saved before AI processing.")).fetchone()["id"]
+        ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?) RETURNING id",
+                         (sid,num,raw,AI_PENDING)).fetchone()["id"]
         threshold=dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=1)
         cutoff=threshold if DATABASE_URL else threshold.strftime("%Y-%m-%d %H:%M:%S")
         window=" FROM messages WHERE claimed=1 AND created>=?"
         within=(db.execute("SELECT count(*) AS n"+window,(cutoff,)).fetchone()["n"]<60 and
                 db.execute("SELECT count(*) AS n"+window+" AND sid=?",(cutoff,sid)).fetchone()["n"]<10)
-        if within:
-            db.execute("UPDATE messages SET claimed=1 WHERE id=?",(ident,))
-    if any(int(n)!=num for n in re.findall(r"\b(?:room|suite)\s*#?\s*(\d{3,4})\b",raw,re.I)):
-        items,reason=None,"This mentions another room. Staff should confirm."
-    elif not within:
-        items,reason=None,"The AI demo limit was reached. Staff can still review."
-    else:
-        items,reason=classify(raw)
+        if wrong_room or not within:
+            reason="This mentions another room. Staff should confirm." if wrong_room else "The AI demo limit was reached. Staff can still review."
+            finish_guest_request(db,sid,num,ident,None,reason)
+            return request_receipt(db,sid,ident)
+        db.execute("UPDATE messages SET claimed=1 WHERE sid=? AND id=?",(sid,ident))
+        if background:
+            receipt=request_receipt(db,sid,ident,True)
+    if background:
+        if AI_WORKERS.acquire(blocking=False):
+            try:
+                threading.Thread(target=classify_in_background,args=(sid,num,ident,raw),daemon=True).start()
+                return receipt
+            except RuntimeError:
+                AI_WORKERS.release()
+        with db_open(write=True) as db:
+            finish_guest_request(db,sid,num,ident,None,"Gemini is busy. Staff can handle the original.")
+            return request_receipt(db,sid,ident)
+    items,reason=classify(raw)
     with db_open(write=True) as db:
-        if db.execute("SELECT status FROM messages WHERE id=?",(ident,)).fetchone()["status"]=="review":
-            if items:
-                db.executemany("INSERT INTO tasks(sid,room,kind,label,message_id) VALUES(?,?,?,?,?)",[(sid,num,k,q,ident) for k,q in items])
-            db.execute("UPDATE messages SET status=?,reason=? WHERE id=?",("filed" if items else "review",reason,ident))
-        result=snapshot(db,sid)
-        result["submitted_message"]=next({"id":m["id"],"status":m["status"]} for m in result["messages"] if m["id"]==ident)
-        return result
+        finish_guest_request(db,sid,num,ident,items,reason)
+        return request_receipt(db,sid,ident)
 
 def review(db,sid,ident,b):
     m=db.execute("SELECT * FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()

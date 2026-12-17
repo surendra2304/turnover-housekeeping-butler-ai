@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from unittest.mock import patch
@@ -157,6 +158,34 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(b["messages"][0]["status"],"review")
         self.assertIsNone(app.extract({"review":False,"items":[{"kind":"amenity","quote":"ten extra towels"}]},"May I have towels?")[0])
 
+
+    def test_background_send_returns_before_gemini_and_later_fills_task(self):
+        running=threading.Event()
+        release=threading.Event()
+        def model(text):
+            running.set()
+            if not release.wait(2):
+                raise TimeoutError("Browser response waited for model")
+            return [("amenity","spare towel")],None
+        with patch.object(app,"classify",side_effect=model):
+            try:
+                code,result=self.call("/api/rooms/104/requests",{"message":"A spare towel please","background":True})
+                self.assertEqual(code,200)
+                receipt=result["submitted_message"]
+                self.assertEqual((receipt["status"],receipt["processing"]),("review",True))
+                self.assertTrue(running.wait(1))
+                self.assertFalse(any(t["message_id"]==receipt["id"] for t in result["tasks"]))
+            finally:
+                release.set()
+            deadline=time.monotonic()+3
+            while time.monotonic()<deadline:
+                _,board=self.call("/api/board")
+                message=next(m for m in board["messages"] if m["id"]==receipt["id"])
+                if message["status"]=="filed":
+                    break
+                time.sleep(.015)
+            self.assertEqual(message["original"],"A spare towel please")
+            self.assertEqual([t["label"] for t in board["tasks"] if t["message_id"]==receipt["id"]],["spare towel"])
 
     def test_guest_message_accepts_one_or_two_characters_but_not_blank(self):
         path="/api/rooms/104/requests"
