@@ -192,6 +192,29 @@ class BoardTests(unittest.TestCase):
         self.assertFalse(any(t["room"]==104 and not t["done"] for t in board["tasks"]))
         self.assertEqual(board["messages"][0]["original"],"extra towels")
 
+    def test_temporary_provider_failure_retries_same_request_once(self):
+        good={"choices":[{"message":{"content":json.dumps({
+            "review":False,"items":[{"kind":"amenity","quote":"extra towels"}]
+        })}}]}
+        temporary=app.urllib.error.HTTPError("https://provider.invalid",503,"Unavailable",{},io.BytesIO())
+        with patch.object(app,"model_settings",return_value=("not-a-real-key","https://provider.invalid","test",True)), \
+             patch.object(app.urllib.request,"urlopen",side_effect=[temporary,io.BytesIO(json.dumps(good).encode())]) as send, \
+             patch.object(app.time,"sleep"):
+            status,board=self.call("/api/rooms/104/requests",{"message":"extra towels"})
+        self.assertEqual((status,send.call_count,board["submitted_message"]["status"]),(200,2,"filed"))
+        self.assertEqual(len(board["messages"]),1)
+        self.assertEqual(len([t for t in board["tasks"] if t["room"]==104]),1)
+
+    def test_retry_limit_and_quota_respect(self):
+        for codes in [(503,503),(429,),(401,)]:
+            with self.subTest(codes=codes):
+                failures=[app.urllib.error.HTTPError("https://provider.invalid",code,"Failed",{},io.BytesIO()) for code in codes]
+                with patch.object(app.urllib.request,"urlopen",side_effect=failures) as send, patch.object(app.time,"sleep"):
+                    output,reason=app.classify("extra towels",("not-a-real-key","https://provider.invalid","test",True))
+                self.assertEqual(send.call_count,len(codes))
+                self.assertIsNone(output)
+                self.assertIn("original is saved",reason)
+
     def test_separate_visitors(self):
         self.call("/api/rooms/101/checkout",{})
         self.cookie=""

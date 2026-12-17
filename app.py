@@ -189,6 +189,22 @@ def log_model_error(kind, started, status=None):
     # Operational metadata only: never log provider bodies, keys, or guest text.
     print(f"guest_ai_error type={kind} status={status or '-'} elapsed_ms={round((time.monotonic()-started)*1000)}", flush=True)
 
+def _request_model(request, started):
+    # One retry for brief provider outages, inside the existing request budget.
+    # Do not retry quota/auth errors or ignore a provider Retry-After directive.
+    deadline=started+18
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(request,timeout=max(.1,deadline-time.monotonic())) as response:
+                return json.loads(response.read(60000))
+        except urllib.error.HTTPError as error:
+            if (attempt or error.code not in (502,503,504) or
+                (error.headers and error.headers.get("Retry-After")) or deadline-time.monotonic()<2):
+                raise
+            error.close()
+            print(f"guest_ai_retry status={error.code} attempt=2",flush=True)
+            time.sleep(.65)
+
 def classify(raw, settings=None, diagnostics=None):
     key,url,model,gemini=settings or model_settings()
     if not key:
@@ -209,8 +225,7 @@ def classify(raw, settings=None, diagnostics=None):
     started=time.monotonic()
     try:
         req=urllib.request.Request(url+"/chat/completions",json.dumps(payload).encode(),headers)
-        with urllib.request.urlopen(req,timeout=18) as response:
-            result=json.loads(response.read(60000))
+        result=_request_model(req,started)
         answer,reason=extract(json.loads(result["choices"][0]["message"]["content"]),raw)
         if diagnostics is not None and reason:
             diagnostics["result"]=("review" if reason=="The message needs staff judgment." else "invalid_extraction")
