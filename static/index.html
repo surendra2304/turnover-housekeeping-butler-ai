@@ -1,57 +1,40 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f4ee">
-<title>Housekeeping · Linden House</title>
-<link rel="stylesheet" href="/linden-theme.css?v=2"><link rel="stylesheet" href="/styles.css?v=staff-26"><link rel="stylesheet" href="/editorial.css?v=calm-1">
-<script src="/board.js?v=calm-1" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#112e26">
+<title>Housekeeping board</title>
+<link rel="stylesheet" href="/linden-theme.css?v=2">
+<link rel="stylesheet" href="/styles.css?v=staff-22">
+<script src="/board.js?v=staff-22" defer></script>
 </head>
 <body>
-<a class="skip-link" href="#main">Skip to housekeeping</a>
-<aside class="rail" aria-label="Workspace navigation">
-  <div class="wordmark">linden<span>.</span></div>
-  <div class="property-card">
-    <span class="property-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 18h18M4 18v-5h16v5M6 13V8h12v5M4 18v2m16-2v2M8 11h8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <span><strong>Linden House</strong><small>Housekeeping</small></span>
-  </div>
-  <p class="nav-label">WORKSPACE</p>
-  <nav>
-    <a href="#rooms" class="selected"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Room board <span id="rail-count"></span></a>
-    <a href="#inbox-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5zM8 9h8m-8 3h4"/></svg>Guest requests</a>
-  </nav>
-  <div class="rail-note"><span>THE STAFF DESK</span><strong>A smoother shift starts here.</strong><p>See what needs attention and hand over a room with confidence.</p></div>
-  <div class="rail-user"><span class="avatar">HK</span><span><strong>Housekeeping team</strong><small>Sample property</small></span></div>
-</aside>
-<div class="workspace">
-<header class="topbar"><div class="top-inner"><div><span class="top-name">Linden House</span><span class="crumb">/</span><strong>Room board</strong></div><div class="top-right"><span id="board-mode">Shared demo</span><a class="hotel-link" id="hotel-link" href="/hotel">Hotel view<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 15 10-10m-7 0h7v7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></div></header>
-<main id="main">
-  <div class="heading"><div><p class="overline">LINDEN HOUSE STAFF DESK</p><h1>Housekeeping<span>.</span></h1><p class="subtitle">Every room and request, ready for the next shift.</p></div><button id="guest" class="guest" type="button" disabled><span aria-hidden="true">+</span> New guest request</button></div>
-  <p class="notice" role="status" hidden></p>
-  <section class="messages" aria-labelledby="inbox-title">
-    <div class="inbox-head"><div class="inbox-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5zM8 9h8m-8 3h4"/></svg><div><h2 id="inbox-title">Guest requests</h2><p id="inbox-summary" class="help">Loading requests…</p></div></div></div>
-    <div id="messages"></div>
-    <section id="history" hidden aria-label="Guest request history"><details><summary id="history-toggle">Request history</summary><div id="history-rows"></div></details></section>
-  </section>
-  <dl class="overview" aria-label="Shift overview">
-    <div class="metric"><span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 18h18M4 18v-5h16v5M6 13V8h12v5M4 18v2m16-2v2M8 11h8"/></svg></span><div><dt>Total rooms</dt><dd id="total-rooms">·</dd></div></div>
-    <div class="metric"><span class="metric-icon amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v4m0 10v4M3 12h4m10 0h4m-9-5 2 3 3 2-3 2-2 3-2-3-3-2 3-2z"/></svg></span><div><dt>Needs cleaning</dt><dd id="total-dirty">·</dd></div></div>
-    <div class="metric"><span class="metric-icon green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 13 4 4L20 5m-8 12 8-8" stroke-linecap="round"/></svg></span><div><dt>Ready</dt><dd id="total-ready">·</dd></div></div>
-    <div class="metric"><span class="metric-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 7 2 2 3-4m2 3h10M3 13l2 2 3-4m2 3h10M3 20l2 1 3-4m2 3h10"/></svg></span><div><dt>Open tasks</dt><dd id="total-open">·</dd></div></div>
-  </dl>
-  <section id="rooms" aria-labelledby="rooms-title">
-    <div class="room-tools">
-      <div><h2 id="rooms-title">All rooms</h2><span id="room-total"></span></div>
-      <div class="find"><label><span class="sr-only">Search rooms</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 5 5"/></svg><input type="search" id="room-search" placeholder="Search rooms…" autocomplete="off"></label>
-      <label><span class="sr-only">Filter by floor</span><select id="room-floor"><option value="">All floors</option><option value="1">Floor 1</option><option value="2">Floor 2</option></select></label></div>
-    </div>
-    <p class="priority-help"><i aria-hidden="true"></i>Today’s arrivals are highlighted</p>
-    <section id="content" aria-label="Rooms by status" aria-busy="true"><p class="help empty">Loading rooms…</p></section>
-  </section>
-  <footer><span>Linden House · Sample data only</span><span id="shift-date"></span></footer>
+<header class="masthead"><div class="mast-inner"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M5 21h14M7 21V8a5 5 0 0 1 10 0v13M10 21V8a2 2 0 0 1 4 0v13"/></svg></span><p>Linden House <span>Hotel operations</span></p><a id="hotel-link" class="hotel-link" href="/hotel">Hotel view <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></header>
+<main>
+<section class="intro" aria-labelledby="title">
+<div class="intro-copy"><p class="section-kicker">Property operations</p><h1 id="title">Housekeeping</h1><p class="subhead">Guest requests and room turnover in one place.</p></div>
+<ul class="board-at-a-glance" aria-label="Room counts">
+<li><span class="metric-dot dirty"></span><strong id="count-dirty">·</strong> To clean</li>
+<li><span class="metric-dot occupied"></span><strong id="count-occupied">·</strong> Occupied</li>
+<li><span class="metric-dot ready"></span><strong id="count-ready">·</strong> Ready</li>
+</ul>
+</section>
+<p class="notice" role="status" hidden></p>
+<section class="messages" aria-labelledby="inbox-title">
+<div class="inbox-head"><div class="inbox-title"><span class="inbox-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8m-8 3h5"/></svg></span><div><h2 id="inbox-title">Guest requests</h2><p id="inbox-summary" class="help">Loading requests…</p></div></div><button id="guest" class="secondary guest" type="button" disabled><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 4v12M4 10h12" stroke-linecap="round"/></svg><span>Log request</span></button></div>
+<div id="messages"></div>
+</section>
+<div class="rooms-intro"><h2>Rooms</h2><span id="room-total"></span></div>
+<section id="content" aria-label="Rooms by status" aria-busy="true"><p class="help">Loading rooms…</p></section>
+<section id="history" hidden aria-label="Guest request history">
+<details><summary id="history-toggle">Request history</summary><div id="history-rows"></div></details>
+</section>
+<footer><span>Linden House</span><span>Demo property · Sample data only</span></footer>
 </main>
-</div>
 <p id="action-toast" class="action-toast" role="status" aria-atomic="true"></p>
 <dialog id="dialog" aria-labelledby="dialog-title"><div id="drawer"></div></dialog>
 <noscript>Enable JavaScript to use the board.</noscript>
 </body>
 </html>
+

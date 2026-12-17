@@ -17,74 +17,47 @@ const status={dirty:'Needs cleaning',ready:'Ready',occupied:'Occupied'};
 const pending=()=>board.messages.filter(m=>m.status==='review');
 const tasks=n=>board.tasks.filter(t=>t.room===n&&!t.done);
 
-function roomCard(r){
-  const key=r.status, clean=tasks(r.number).find(t=>t.kind==='cleaning');
-  const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
-  const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
-  const priority=(key==='dirty'||key==='ready')&&r.arrival===board.today;
-  const action=key==='dirty'?(clean?.assignee?'Open task':'Assign'):key==='occupied'?'Manage':'Check in';
-  const card=btn('',()=>room(r.number),'room calm-room'+(priority?' priority':''));
-  card.id='room-'+r.number;
-  const top=el('span',null,'card-top'), number=el('span',r.number,'room-number');
-  top.append(number,el('span','F'+Math.floor(r.number/100),'floor-tag'));
-  const details=el('span',bedLabel(r.category),'card-category');
-  card.append(top,details);
-  if(priority){
-    const banner=el('span',null,'arrival-banner');
-    banner.append(el('span','Arriving today'),el('small','Priority'));
-    card.append(banner);
-  }
-  const line=el('span',null,'card-line');
-  const label=key==='dirty'?'Turnover cleaning':key==='occupied'?(r.guest||'Guest checked in'):'Ready for check-in';
-  line.append(el('i',null,'metric-dot '+key),el('span',label));
-  card.append(line);
-  if(guestTasks.length||reviewCount)card.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'card-request'));
-  const foot=el('span',null,'card-foot');
-  if(key==='dirty'){
-    const assignee=el('span',null,'assignee');
-    if(clean?.assignee)assignee.append(el('span',clean.assignee.split(/\s+/).slice(0,2).map(n=>n[0]).join(''),'mini-avatar'),el('span',clean.assignee));
-    else assignee.append(el('span','Unassigned'));
-    foot.append(assignee);
-  }
-  foot.append(el('span',action+' ›','card-action'));
-  card.append(foot);
-  card.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),r.guest,priority?'Arrival today':''].filter(Boolean).join(', '));
-  if(highlighted===r.number)card.classList.add('updated');
-  return card;
-}
-function renderRooms(){
-  if(!board)return;
-  const focused=document.activeElement?.id;
-  const query=$('#room-search').value.trim().toLowerCase(), floor=$('#room-floor').value;
-  const grid=el('div',null,'room-groups');
-  const visible=board.rooms.filter(r=>(!floor||Math.floor(r.number/100)===Number(floor))&&(!query||[r.number,r.guest,bedLabel(r.category),status[r.status]].filter(Boolean).join(' ').toLowerCase().includes(query)));
-  for(const key of ['dirty','occupied','ready']){
-    const rooms=visible.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
-    if(!rooms.length)continue;
-    const col=el('section',null,'lane calm-lane '+key), header=el('div',null,'lane-head'), title=el('div',null,'lane-title'), h=el('h3',status[key]);
-    h.id='lane-'+key;col.setAttribute('aria-labelledby',h.id);
-    title.append(el('i',null,'metric-dot '+key),h,el('span',rooms.length,'count'));
-    header.append(title,el('p',{dirty:'Cleaning and inspection',occupied:'Guests currently checked in',ready:'Available for arrivals'}[key],'lane-caption'));
-    col.append(header,...rooms.map(roomCard));grid.append(col);
-  }
-  if(!visible.length){
-    const n=el('div',null,'no-results');
-    n.append(el('p','No rooms match that search.'),btn('Clear filters',()=>{$('#room-search').value='';$('#room-floor').value='';renderRooms();$('#room-search').focus();},'secondary'));
-    $('#content').replaceChildren(n);
-  }else $('#content').replaceChildren(grid);
-  $('#room-total').textContent=(query||floor)?visible.length+' of '+board.rooms.length:'';
-  if(focused&&document.activeElement===document.body)document.getElementById(focused)?.focus({preventScroll:true});
-}
 function render(){
   const active=document.activeElement?.id;
-  renderRooms();
-  $('#rail-count').textContent=board.rooms.length;
-  $('#total-rooms').textContent=board.rooms.length;
-  $('#total-dirty').textContent=board.rooms.filter(r=>r.status==='dirty').length;
-  $('#total-ready').textContent=board.rooms.filter(r=>r.status==='ready').length;
-  $('#total-open').textContent=board.tasks.filter(t=>!t.done).length;
-  const date = new Date(board.today+'T12:00:00Z');
-  if(Number.isFinite(date.valueOf()))$('#shift-date').textContent=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(date);
+  const grid=el('div',null,'room-groups');
+  for(const key of ['dirty','occupied','ready']){
+    const rooms=board.rooms.filter(r=>r.status===key).sort((a,b)=>Number(b.arrival===board.today)-Number(a.arrival===board.today)||a.number-b.number);
+    const section=el('section',null,'lane '+key), heading=el('div',null,'lane-head'), h=el('h2',status[key]), count=el('span',rooms.length,'count');
+    h.id='group-'+key; section.setAttribute('aria-labelledby',h.id);
+    const label=el('div',null,'lane-title');label.append(h,el('span',{dirty:'Turnover queue',occupied:'Guests in house',ready:'Available for arrival'}[key],'lane-caption'));
+    heading.append(label,count);section.append(heading);
+    if(!rooms.length)section.append(el('p','No '+status[key].toLowerCase()+' rooms.','help empty'));
+    for(const r of rooms){
+      const clean=tasks(r.number).find(t=>t.kind==='cleaning');
+      const reviewCount=board.messages.filter(m=>m.room===r.number&&m.status==='review').length;
+      const guestTasks=tasks(r.number).filter(t=>t.kind!=='cleaning');
+      const priority=r.status==='dirty'&&r.arrival===board.today;
+      const action=r.status==='dirty'?(clean?.assignee?'Open task':'Assign'):'Open';
+      const main=el('span',null,'room-data'), title=el('span',null,'room-name');
+      title.append(el('strong','Room '+r.number));
+      if(priority)title.append(el('span','Arrival today','arrival'));
+      const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
+      main.append(title,el('span',bedLabel(r.category)+' · '+subtitle,'room-meta'));
+      if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
+      const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
+      const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.45');
+      const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M6 20h12M8 20V5h8v15m-2.4-7h.1');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+      svg.append(path);pictogram.append(svg);
+      const cta=el('span',action,'room-action');
+      b.append(pictogram,main,cta);
+      b.setAttribute('aria-label',[action+' room '+r.number,status[key],bedLabel(r.category),subtitle,priority?'Arrival today':'',reviewCount?reviewCount+' to review':''].filter(Boolean).join(', '));
+      if(highlighted===r.number)b.classList.add('updated');
+      section.append(b);
+    }
+    grid.append(section);
+  }
+  $('#content').replaceChildren(grid);
+  const totals={dirty:0,occupied:0,ready:0};
+  for(const r of board.rooms)totals[r.status]++;
+  for(const [key,value] of Object.entries(totals))$('#count-'+key).textContent=value;
+  $('#room-total').textContent=board.rooms.length+' rooms';
 
   const waiting=pending().length, itemsByMessage=new Map();
   for(const item of board.tasks){
@@ -103,19 +76,15 @@ function render(){
   $('#inbox-summary').textContent=waiting
     ?waiting+(waiting===1?' needs staff review':' need staff review')+(current.length>waiting?' · '+(current.length-waiting)+' filed':'')
     :current.length?current.length+(current.length===1?' filed request':' filed requests')
-    :board.rooms.some(r=>r.status==='occupied')?'No open requests.':'No occupied rooms can receive requests right now.';
+    :board.rooms.some(r=>r.status==='occupied')?'No open requests. Use Log request to try a sample.':'No occupied rooms can receive requests right now.';
   function row(m){
     const line=el('article',null,'message'+(m.status==='review'?' review-needed':'')), text=el('div',null,'message-copy');
-    const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived',completed:'Completed'};
+    const labels={review:'Needs review',filed:'Filed',dismissed:'Dismissed',archived:'Archived'};
     text.append(el('span','Room '+m.room+' · '+(labels[m.status]||m.status),'message-label'),el('p',m.original));
     const filed=itemsByMessage.get(m.id)||[];
-    const owner=filed.find(t=>t.assignee)?.assignee;if(owner)text.append(el('p','Claimed by '+owner,'help'));
     if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
-    const pendingReview=m.status==='review', outstanding=m.status==='filed'&&filed.some(t=>!t.done);
-    const name=pendingReview?'Review':outstanding?'Manage request':'View record';
-    const control=btn(name,()=>pendingReview?review(m.id):outstanding?room(m.room,m.id):requestRecord(m.id),'secondary');
-    control.id='message-'+m.id;
-    control.setAttribute('aria-label',(pendingReview?'Review guest message for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
+    const control=btn(m.status==='review'?'Review':'Open room',()=>m.status==='review'?review(m.id):room(m.room),'secondary');
+    control.id='message-'+m.id;control.setAttribute('aria-label',(m.status==='review'?'Review guest message for room ':'Open room ')+m.room);
     line.append(text,control);return line;
   }
   const inbox=$('#messages'),expanded=inbox.querySelector('details')?.open||false;
@@ -148,45 +117,6 @@ async function load(){
   finally{busy=false;$('#content').setAttribute('aria-busy','false')}
 }
 function drawer(title){const d=$('#dialog'),p=$('#drawer'),h=el('div',null,'dialog-head'),label=el('h2',title),x=btn('×',()=>d.close());label.id='dialog-title';x.setAttribute('aria-label','Close');h.append(label,x);p.replaceChildren(h);if(!d.open)d.showModal();return p}
-function requestRecord(id){
-  const m=board.messages.find(x=>x.id===id);if(!m)return;
-  const p=drawer('Room '+m.room+' · Request record');
-  const state=m.status==='completed'?'Completed':m.status==='archived'?'Archived at checkout':m.status==='dismissed'?'Dismissed':'Filed';
-  p.append(el('h3',state),el('p',m.original,'request'));
-  if(m.status==='archived')p.append(el('p','The stay ended before this request was completed.','help'));
-  const items=board.tasks.filter(t=>t.message_id===id);
-  if(items.length){
-    const list=el('ul',null,'notes');
-    for(const item of items)list.append(el('li',item.label+(item.assignee?' · '+item.assignee:'')));
-    p.append(list);
-  }
-}
-function showGuestReceipt(where,receipt){
-  const m=board.messages.find(x=>x.id===receipt.id);if(!m)return;
-  const archived=receipt.status==='archived'||receipt.status==='dismissed';
-  const label=receipt.status==='filed'?'Filed':receipt.status==='review'?'Needs staff review':archived?'Archived':'Saved';
-  const card=el('section',null,'guest-receipt'+(receipt.status==='review'?' receipt-review':''));
-  const title=el('h3','Room '+m.room+' · '+label);title.tabIndex=-1;
-  card.append(title);
-  if(receipt.status==='filed'){
-    const items=board.tasks.filter(t=>t.message_id===m.id);const list=el('ul');
-    for(const item of items)list.append(el('li',item.label));card.append(list);
-  }else{
-    card.append(el('p',archived?'The original is saved in Request history.':'The original message is saved. Staff can review it in Guest requests.'));
-  }
-  const open=btn(archived?'View request history':'View guest requests',()=>{
-    const details=archived?$('#history details'):document.getElementById('message-'+m.id)?.closest('details');
-    if(details)details.open=true;
-    $('#dialog').close();requestAnimationFrame(()=>{
-      const target=document.getElementById('message-'+m.id)||$('#guest');
-      target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
-    });
-  },'secondary');
-  card.setAttribute('aria-label','Guest request saved');
-  if(receipt.status==='filed')card.append(group(btn('Manage this request',()=>room(m.room,m.id),'primary'),open));
-  else card.append(open);
-  where.querySelector('.dialog-head')?.after(card);title.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});
-}
 async function save(path,body,finish){
   if(busy)return;busy=true;actionEpoch++;
   const p=$('#drawer'),controls=[...p.querySelectorAll('button,select,textarea')].map(x=>[x,x.disabled]);
@@ -195,16 +125,16 @@ async function save(path,body,finish){
   try{
     const result=await request(path,body);const receipt=result.submitted_message||null;
     delete result.submitted_message;board=result;versions=JSON.stringify(board);boardTag=null;
-    const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean|reclean)$/);
+    const change=path.match(/^\/api\/rooms\/(\d+)\/(checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
-    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',reclean:'Room '+change[1]+' was sent back for cleaning.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):path.endsWith('/claim')?'Request claimed by '+body.assignee+'.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
-    if($('#dialog').open){if(receipt)showGuestReceipt($('#drawer'),receipt);else notice($('#drawer'),feedback);}else toast(feedback);
+    const feedback=change?{checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):'Saved.';
+    if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
   finally{busy=false;controls.forEach(([x,wasDisabled])=>x.disabled=wasDisabled)}
 }
-function room(number,requestId){
+function room(number){
   const r=board.rooms.find(r=>r.number===number),p=drawer('Room '+number),base='/api/rooms/'+number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
@@ -228,42 +158,13 @@ function room(number,requestId){
       const clean=btn('Mark cleaned',()=>go('clean'),'secondary');
       work.append(field('Cleaner',chosen),group(assign,clean));
     }
-  }else{
-    work.append(el('h3','Ready for arrival'),el('p','Clean and waiting for the next guest.','help'));
-    const checkin=el('details',null,'reassign'), guestName=el('input');
-    checkin.open=true;
-    guestName.type='text';guestName.maxLength=60;guestName.autocomplete='off';guestName.placeholder='Sample guest';
-    checkin.append(el('summary','Check in a guest'),el('p','Leave the name blank to use a sample guest.','help'),
-      field('Sample guest name',guestName),group(btn('Confirm check-in',()=>go('checkin',{guest:guestName.value}),'primary')));
-    const reclean=el('details',null,'reassign');
-    reclean.append(el('summary','Send back to cleaning'),el('p','Open a cleaning task without checking in a guest.','help'),
-      group(btn('Confirm cleaning task',()=>go('reclean'),'secondary')));
-    work.append(checkin,reclean);
-  }
+  }else work.append(el('h3','Ready for arrival'),el('p','No open turnover cleaning task.','help'));
   p.append(work);
   if(r.status!=='occupied'){p.append(el('p','Only occupied rooms can receive guest requests.','help'));return;}
   p.append(el('h3','Guest requests & notes'));
   const ns=tasks(number).filter(t=>t.kind!=='cleaning');
-  if(ns.length){
-    for(const m of board.messages.filter(m=>m.room===number&&m.status==='filed')){
-      const items=ns.filter(t=>t.message_id===m.id);if(!items.length)continue;
-      const card=el('section',null,'work-step'),heading=el('h3','Guest request');heading.tabIndex=-1;
-      const list=el('ul',null,'notes'),owner=items.find(t=>t.assignee)?.assignee;
-      for(const n of items){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}
-      card.append(heading,list);
-      const endpoint='/api/requests/'+m.id;
-      if(owner){
-        card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>room(number)),'secondary')));
-      }else{
-        const who=select([['','Choose a staff member'],...board.cleaners.map(n=>[n,n])],'');
-        const claim=btn('Claim request',()=>save(endpoint+'/claim',{assignee:who.value},()=>room(number,m.id)),'primary');
-        who.addEventListener('change',()=>{claim.disabled=!who.value});claim.disabled=true;
-        card.append(el('p','Claim the request, then mark it complete after the work is done.','help'),field('Staff member',who),group(claim));
-      }
-      p.append(card);
-      if(requestId===m.id)requestAnimationFrame(()=>{heading.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})});
-    }
-  }else p.append(el('p','No open guest requests.','help'));
+  if(ns.length){const list=el('ul',null,'notes');for(const n of ns){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}p.append(list)}
+  else p.append(el('p','No guest requests yet.','help'));
   for(const m of pending().filter(m=>m.room===number))p.append(group(btn('Review guest message',()=>review(m.id))));
   p.append(group(btn('Guest request',()=>guest(number))));
 }
@@ -297,10 +198,7 @@ async function syncShift(){
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncShift()});
 setTimeout(function tick(){syncShift().finally(()=>setTimeout(tick,8500+Math.random()*3500));},2200);
-$('#room-search').addEventListener('input',renderRooms);
-$('#room-floor').addEventListener('change',renderRooms);
-$('#guest').onclick=()=>guest();
-$('#board-mode').textContent=shiftKey?'Shared shift':publicBoard?'Shared demo':'Practice board';
+$('#guest').onclick=()=>guest(104);
 const hotelUrl=new URL('/hotel',location.href);
 if(!publicBoard)hotelUrl.searchParams.set('practice','1');
 if(shiftKey)hotelUrl.hash=new URLSearchParams({shift:shiftKey}).toString();
