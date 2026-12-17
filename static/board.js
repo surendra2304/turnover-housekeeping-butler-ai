@@ -36,8 +36,10 @@ function render(){
       const main=el('span',null,'room-data'), title=el('span',null,'room-name');
       title.append(el('strong','Room '+r.number));
       if(priority)title.append(el('span','Arrival today','arrival'));
-      const subtitle=r.status==='dirty'?clean?.assignee||'Unassigned':r.guest||'Available';
-      main.append(title,el('span',[bedLabel(r.category),subtitle].filter(Boolean).join(' · '),'room-meta'));
+      const subtitle=r.status==='dirty'?(clean?.assignee||'Unassigned'):r.status==='ready'?'Available':'';
+      const roomMeta=[bedLabel(r.category),subtitle].filter(Boolean).join(' · ');
+      main.append(title);
+      if(roomMeta)main.append(el('span',roomMeta,'room-meta'));
       if(guestTasks.length||reviewCount)main.append(el('span',reviewCount?reviewCount+' to review':guestTasks.length+' guest '+(guestTasks.length===1?'item':'items'),'room-note'));
       const b=btn('',()=>room(r.number),'room'+(priority?' priority':''));b.id='room-'+r.number;
       const pictogram=el('span',null,'room-icon');pictogram.setAttribute('aria-hidden','true');
@@ -155,7 +157,7 @@ function room(number,requestId){
   openRoomNumber=number;
   const brief=el('div',null,'room-brief');
   brief.append(el('span',status[r.status],'room-state '+r.status));
-  const roomDetails=[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · ');
+  const roomDetails=[bedLabel(r.category),r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · ');
   if(roomDetails)brief.append(el('p',roomDetails,'help'));
   p.append(brief);
   const go=(op,data={})=>save(base+'/'+op,data,()=>{

@@ -165,7 +165,6 @@ function renderDetail(){
   body.replaceChildren(state);
   const roomDetails=[room.category==='Suite'?'':beds[room.category]||room.category,room.arrival===data.today?'Arrival today':''].filter(Boolean).join(' · ');
   if(roomDetails)body.append(node('p',roomDetails,'detail-line'));
-  if(room.guest)body.append(node('p','Guest: '+room.guest,'detail-line'));
   body.append(node('p',clean?(clean.assignee?'Assigned cleaner: '+clean.assignee:'Assigned cleaner: Unassigned'):'No open cleaning assignment.','detail-line'));
   const section=node('section',null,'task-section');section.append(node('h3','Open work'));
   if(open.length){
