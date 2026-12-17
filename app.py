@@ -682,6 +682,37 @@ def seed_vacant_priority_demo_once():
         return {"status":"created","room":number,"date":due}
 
 
+def fill_shared_demo_cleaning_queue_once():
+    """Leave three active turnovers, exactly one flagged by today's arrival."""
+    sid="public-demo"
+    key="2026-12-17-owner-three-cleaning-one-priority"
+    with db_open(write=True) as db:
+        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
+            return None
+        due=today()
+        existing=[dict(row) for row in db.execute("""SELECT r.number,r.arrival FROM rooms r
+            WHERE r.sid=? AND r.status='dirty' AND EXISTS (
+                SELECT 1 FROM tasks t WHERE t.sid=r.sid AND t.room=r.number AND t.kind='cleaning' AND t.done=0
+            ) ORDER BY r.number""",(sid,))]
+        priorities=[x["number"] for x in existing if x["arrival"]==due]
+        needed=3-len(existing)
+        if needed<0 or len(priorities)>1:
+            return {"status":"existing_work_preserved","total":len(existing),"priority":priorities}
+        newcomers=[row["number"] for row in db.execute("""SELECT number FROM rooms
+            WHERE sid=? AND status='ready' AND arrival IS NULL ORDER BY number LIMIT ?""",(sid,needed))]
+        reuse=[x["number"] for x in existing if x["arrival"] is None]
+        priority=priorities[0] if priorities else (reuse+newcomers or [None])[0]
+        if len(newcomers)!=needed or priority is None:
+            return {"status":"not_enough_unreserved_rooms","total":len(existing),"priority":priorities}
+        for number in newcomers:
+            db.execute("UPDATE rooms SET status='dirty' WHERE sid=? AND number=?",(sid,number))
+            clean_task(db,sid,number)
+        if not priorities:
+            db.execute("UPDATE rooms SET arrival=? WHERE sid=? AND number=?",(due,sid,priority))
+        return {"status":"ready","total":3,"priority":priority,
+                "regular":sorted(n for n in [x["number"] for x in existing]+newcomers if n!=priority)}
+
+
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -713,6 +744,9 @@ if __name__=="__main__":
     demo_priority=seed_vacant_priority_demo_once()
     if demo_priority is not None:
         print("shared_vacant_priority="+json.dumps(demo_priority),flush=True)
+    demo_queue=fill_shared_demo_cleaning_queue_once()
+    if demo_queue is not None:
+        print("shared_three_cleaning="+json.dumps(demo_queue),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
