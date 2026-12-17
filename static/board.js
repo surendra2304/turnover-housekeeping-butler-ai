@@ -88,10 +88,10 @@ function render(){
     if(filed.length){const list=el('ul',null,'message-results');for(const item of filed)list.append(el('li',item.label));text.append(list)}
     const pendingReview=m.status==='review', outstanding=m.status==='filed'&&filed.some(t=>!t.done);
     const turnover=outstanding&&board.rooms.some(r=>r.number===m.room&&r.status==='dirty')&&filed.filter(t=>!t.done).every(turnoverNote);
-    const name=pendingReview?'Review':turnover?'Open cleaning task':outstanding?'Manage request':'View record';
+    const name=pendingReview?'Review & claim':turnover?'Open cleaning task':outstanding?'Manage request':'View record';
     const control=btn(name,()=>pendingReview?review(m.id):turnover?room(m.room):outstanding?room(m.room,m.id):requestRecord(m.id),'secondary');
     control.id='message-'+m.id;
-    control.setAttribute('aria-label',(pendingReview?'Review guest message for room ':turnover?'Open cleaning task for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
+    control.setAttribute('aria-label',(pendingReview?'Review and claim guest message for room ':turnover?'Open cleaning task for room ':outstanding?'Manage guest request for room ':'View request record for room ')+m.room);
     line.append(text,control);return line;
   }
   const inbox=$('#messages'),expanded=inbox.querySelector('details')?.open||false;
@@ -146,7 +146,7 @@ async function save(path,body,finish){
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
-    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):path.endsWith('/claim')?'Request claimed.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
+    const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.status==='filed'?'Request saved. Extracted work appears on the room and in Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):(path.endsWith('/claim')||path.endsWith('/review')&&body.action==='claim')?'Request claimed.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
     if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback);
   }
   catch(e){notice($('#dialog').open?p:$('main'),e.message,true)}
@@ -196,10 +196,11 @@ function room(number,requestId){
       const items=ns.filter(t=>t.message_id===m.id);if(!items.length)continue;
       const card=el('section',null,'work-step'),heading=el('h3','Guest request');heading.tabIndex=-1;
       const list=el('ul',null,'notes'),owner=items.find(t=>t.assignee)?.assignee;
-      for(const n of items){const li=el('li',n.label);li.append(el('small',n.kind==='other'?'Staff note':n.kind));list.append(li)}
+      for(const n of items){const li=el('li',n.label);li.append(el('small',n.kind==='manual'?'Original message':n.kind==='other'?'Staff note':n.kind));list.append(li)}
       card.append(heading,list);
       const endpoint='/api/requests/'+m.id;
       if(owner){
+        if(items.some(t=>t.kind==='manual'))card.append(el('p','If the request is unclear, confirm what the guest needs before completing it.','help'));
         card.append(el('p','Claimed by '+owner,'help'),group(btn('Complete request',()=>save(endpoint+'/complete',{},()=>room(number)),'secondary')));
       }else{
         const who=select([['','Select your name'],...board.cleaners.map(n=>[n,n])],'');
@@ -246,8 +247,17 @@ function guest(number){
 function review(id){
   const m=board.messages.find(x=>x.id===id),p=drawer('Review room '+m.room),a=el('textarea');
   a.rows=3;a.maxLength=300;a.placeholder='What should staff do for this room?';
-  const go=action=>save('/api/requests/'+id+'/review',{action,note:a.value},()=>room(m.room));
-  p.append(el('p',m.original,'request'),el('p',m.reason,'help'),field('Staff note',a),group(btn('Record note',()=>go('record'),'primary'),btn('Dismiss',()=>go('dismiss'))));
+  const who=select([['','Select your name'],...board.cleaners.map(n=>[n,n])],'');
+  const go=action=>save('/api/requests/'+id+'/review',{action,note:a.value,assignee:who.value},()=>{
+    $('#dialog').close();$('#message-'+id)?.focus({preventScroll:true});
+  });
+  const claim=btn('Claim request',()=>go('claim'),'primary');
+  claim.disabled=true;who.addEventListener('change',()=>{claim.disabled=!who.value});
+  const more=el('details',null,'reassign');
+  more.append(el('summary','Other review actions'),field('Staff note',a),group(btn('Record note',()=>go('record')),btn('Dismiss',()=>go('dismiss'))));
+  p.append(el('p',m.original,'request'),el('p',m.reason,'help'),
+    el('p','Read the original before claiming. If it’s unclear, confirm what the guest needs before completing it.','help'),
+    field('Your name',who),group(claim),more);
 }
 async function syncShift(){
   if((!publicBoard&&!shiftKey)||busy||polling||document.hidden)return;

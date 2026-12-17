@@ -69,7 +69,7 @@ async function saveRoom(path, payload, resultMessage){
   let result;try{result=await reply.json()}catch{throw Error('Could not read the server response. Check the room before retrying.')}
   if(!reply.ok)throw Error(result.error||'Could not save the change.');
   const receipt=result.submitted_message;delete result.submitted_message;
-  const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests'))&&selected===number&&$('#room-detail').open;
+  const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests')||path.endsWith('/review'))&&selected===number&&$('#room-detail').open;
   if(closeOnSuccess){selected=null;$('#room-detail').close()}
   data=result;etag='';controlsKey='';render();
   if(closeOnSuccess){
@@ -119,14 +119,20 @@ function renderControls(room,clean,reviewMessages,open){
   const note=node('textarea');note.rows=2;note.maxLength=300;note.minLength=2;
   const record=button('Record note',()=>{const value=note.value.trim();if(value.length<2){feedback('Enter a short staff note first.',true);note.focus();return;}saveRoom('/api/requests/'+m.id+'/review',{action:'record',note:value},'Staff note saved.');},true);
   const dismiss=button('Dismiss request',()=>saveRoom('/api/requests/'+m.id+'/review',{action:'dismiss'},'Request dismissed.'));
-  guest.append(disclosure('Review guest message',node('p',m.original,'guest-original'),node('p',m.reason||'Staff judgment needed.','detail-line'),field('Staff note',note),actions(record,dismiss)));
+  const who=node('select'),first=node('option','Select your name');first.value='';who.append(first);
+  for(const name of data.cleaners){const option=node('option',name);option.value=name;who.append(option);}
+  const claim=button('Claim request',()=>saveRoom('/api/requests/'+m.id+'/review',{action:'claim',assignee:who.value},'Request claimed by '+who.value+'.'),true);
+  who.addEventListener('change',()=>{claim.disabled=!who.value});claim.disabled=true;
+  guest.append(disclosure('Review & claim',node('p',m.original,'guest-original'),node('p',m.reason||'Staff judgment needed.','detail-line'),
+    node('p','If it’s unclear, confirm what the guest needs before completing it.','detail-line'),
+    field('Your name',who),actions(claim),disclosure('Other review actions',field('Staff note',note),actions(record,dismiss))));
  }
  for(const m of data.messages.filter(m=>m.room===room.number&&m.status==='filed')){
   const items=open.filter(t=>t.message_id===m.id);if(!items.length)continue;
   const title='Manage: '+items[0].label+(items.length>1?' + '+(items.length-1)+' more':'');
   const owner=items.find(t=>t.assignee)?.assignee,endpoint='/api/requests/'+m.id;
   if(owner){
-   guest.append(disclosure(title,node('p','Claimed by '+owner,'detail-line'),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true))));
+   guest.append(disclosure(title,node('p','Claimed by '+owner,'detail-line'),...(items.some(t=>t.kind==='manual')?[node('p','Confirm any unclear details with the guest before completing.','detail-line')]:[]),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true))));
   }else{
    const who=node('select'),first=node('option','Select your name');first.value='';who.append(first);
    for(const name of data.cleaners){const option=node('option',name);option.value=name;who.append(option);}

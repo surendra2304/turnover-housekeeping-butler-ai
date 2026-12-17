@@ -351,14 +351,22 @@ def review(db,sid,ident,b):
         raise Problem(409,"This message was already reviewed.")
     op=b.get("action")
     note=b.get("note")
-    if op=="record" and isinstance(note,str) and 2<=len(note.strip())<=300:
+    if op=="claim":
+        who=b.get("assignee")
+        if who not in CLEANERS:
+            raise Problem(422,"Choose your name from the staff roster.")
+        # The worker read the source directly; no AI extraction or invented task.
+        db.execute("INSERT INTO tasks(sid,room,kind,label,assignee,message_id) VALUES(?,?,'manual',?,?,?)",
+                   (sid,m["room"],m["original"],who,ident))
+        status="filed"
+    elif op=="record" and isinstance(note,str) and 2<=len(note.strip())<=300:
         db.execute("INSERT INTO tasks(sid,room,kind,label,message_id) VALUES(?,?,'other',?,?)",(sid,m["room"],note.strip(),ident))
         status="filed"
     elif op=="dismiss":
         status="dismissed"
     else:
         raise Problem(422,"Add a staff note or choose Dismiss.")
-    db.execute("UPDATE messages SET status=?,reason=NULL WHERE id=?",(status,ident))
+    db.execute("UPDATE messages SET status=?,reason=? WHERE id=?",(status,m["reason"] if op=="claim" else None,ident))
 
 def guest_work(db,sid,ident,op,b):
     m=db.execute("SELECT room,status FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()

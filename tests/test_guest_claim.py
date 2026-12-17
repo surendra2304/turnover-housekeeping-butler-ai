@@ -73,6 +73,28 @@ class GuestClaimTests(unittest.TestCase):
             self.assertTrue(any(t["kind"]=="cleaning" and not t["done"] for t in b["tasks"]))
             self.assertEqual(next(r["status"] for r in b["rooms"] if r["number"]==104),"occupied")
 
+    def test_worker_can_read_claim_and_complete_the_original_message(self):
+        message="Can someone help?"
+        with patch.object(app,"classify",return_value=(None,"Staff review")):
+            status,b=self.api("/api/rooms/104/requests",{"message":message})
+        self.assertEqual(status,200)
+        ident=b["submitted_message"]["id"]
+        path=f"/api/requests/{ident}"
+        self.assertEqual(self.api(path+"/review",{"action":"claim","assignee":"Outside roster"})[0],422)
+        self.assertEqual(self.api(path+"/complete",{})[0],409)
+        status,b=self.api(path+"/review",{"action":"claim","assignee":"Maya Patel"})
+        self.assertEqual(status,200)
+        m=next(x for x in b["messages"] if x["id"]==ident)
+        self.assertEqual((m["original"],m["reason"],m["status"]),(message,"Staff review","filed"))
+        items=[t for t in b["tasks"] if t["message_id"]==ident]
+        self.assertEqual([(t["kind"],t["label"],t["assignee"],t["done"]) for t in items],
+                         [("manual",message,"Maya Patel",0)])
+        self.assertEqual(self.api(path+"/review",{"action":"claim","assignee":"Sam Rivera"})[0],409)
+        status,b=self.api(path+"/complete",{})
+        self.assertEqual(status,200)
+        self.assertEqual(next(x["status"] for x in b["messages"] if x["id"]==ident),"completed")
+        self.assertEqual(next(r["status"] for r in b["rooms"] if r["number"]==104),"occupied")
+
     def test_rejects_review_archived_and_other_session(self):
         with patch.object(app,"classify",return_value=(None,"Staff review")):
             status,b=self.api("/api/rooms/104/requests",{"message":"Could someone help?"})
