@@ -641,6 +641,25 @@ def clear_shared_guest_history_once():
         return {"messages":messages,"guest_tasks":tasks}
 
 
+def seed_shared_cleaning_priority_once():
+    """Owner-requested sample arrival; reuse a dirty room and its current task."""
+    sid="public-demo"
+    key="2026-12-17-owner-add-arrival-priority"
+    with db_open(write=True) as db:
+        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
+            return None
+        due=today()
+        target=db.execute("""SELECT r.number FROM rooms r
+            WHERE r.sid=? AND r.status='dirty' AND r.arrival IS NULL AND EXISTS (
+                SELECT 1 FROM tasks t WHERE t.sid=r.sid AND t.room=r.number AND t.kind='cleaning' AND t.done=0
+            ) ORDER BY r.number DESC LIMIT 1""",(sid,)).fetchone()
+        if not target:
+            return {"status":"no_unreserved_cleaning_task"}
+        number=target["number"]
+        db.execute("UPDATE rooms SET arrival=? WHERE sid=? AND number=?",(due,sid,number))
+        return {"status":"scheduled","room":number,"date":due}
+
+
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -666,6 +685,9 @@ if __name__=="__main__":
     cleared=clear_shared_guest_history_once()
     if cleared is not None:
         print("shared_guest_history_reset="+json.dumps(cleared),flush=True)
+    priority=seed_shared_cleaning_priority_once()
+    if priority is not None:
+        print("shared_sample_priority="+json.dumps(priority),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
     arm_benchmark()
     srv.serve_forever()
