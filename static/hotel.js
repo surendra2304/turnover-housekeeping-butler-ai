@@ -22,36 +22,11 @@ function openRoom(number){
 }
 $('#close').onclick=()=>$('#room-detail').close();
 $('#room-detail').addEventListener('close',()=>{selected=null;controlsKey='';feedback()});
-const property=$('#property'), scene=$('#scene'), lightToggle=$('#light-toggle'), lightingNote=$('#lighting-note');
-const nightPicture=$('.facade-night'), nightImage=nightPicture.querySelector('img');
-let lightingBusy=false;
-function setLight(value){
-  property.dataset.light=scene.dataset.light=value;
-  $('#light-label').textContent=value==='day'?'Night view':'Day view';
-}
-function announceLighting(text){lightingNote.textContent=text;lightingNote.hidden=!text}
-lightToggle.addEventListener('click',async ()=>{
-  if(lightingBusy)return;
-  if(scene.dataset.light==='night'){setLight('day');announceLighting('');return;}
-  lightingBusy=true;
-  lightToggle.setAttribute('aria-busy','true');
-  if(!nightImage.getAttribute('src')){
-    const portrait=nightPicture.querySelector('source');
-    portrait.srcset=portrait.dataset.srcset;
-    nightImage.srcset=nightImage.dataset.srcset;
-    nightImage.src=nightImage.dataset.src;
-  }
-  if(!nightImage.complete)announceLighting('Loading night view…');
-  try{
-    await nightImage.decode();
-    setLight('night');announceLighting('');
-  }catch{
-    nightImage.removeAttribute('src');nightImage.removeAttribute('srcset');
-    nightPicture.querySelector('source').removeAttribute('srcset');
-    announceLighting('Night view could not load. Tap Night view to try again.');
-  }finally{
-    lightingBusy=false;lightToggle.removeAttribute('aria-busy');
-  }
+const property=$('#property'), scene=$('#scene'), lightToggle=$('#light-toggle');
+lightToggle.addEventListener('click',()=>{
+ const light=scene.dataset.light==='night'?'day':'night';
+ property.dataset.light=scene.dataset.light=light;
+ $('#light-label').textContent=light==='day'?'Night view':'Twilight view';
 });
 let saving=false, actionEpoch=0, controlsKey='';
 function feedback(message='', error=false){
