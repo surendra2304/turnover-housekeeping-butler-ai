@@ -80,8 +80,13 @@ async function saveRoom(path, payload, resultMessage){
   let result;try{result=await reply.json()}catch{throw Error('Could not read the server response. Check the room before retrying.')}
   if(!reply.ok)throw Error(result.error||'Could not save the change.');
   const receipt=result.submitted_message;delete result.submitted_message;
+  const cleaned=path.endsWith('/clean')&&selected===number&&$('#room-detail').open;
+  if(cleaned){selected=null;$('#room-detail').close()}
   data=result;etag='';controlsKey='';render();
-  if(selected===number){
+  if(cleaned){
+   $('#connection').textContent='Room '+number+' is ready.';
+   windows.get(number)?.focus({preventScroll:true});
+  }else if(selected===number){
    feedback(typeof resultMessage==='function'?resultMessage(receipt):resultMessage);
    $('#room-feedback').scrollIntoView({block:'nearest'});
   }

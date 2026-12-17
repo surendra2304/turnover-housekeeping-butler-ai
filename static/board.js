@@ -157,7 +157,11 @@ function room(number,requestId){
   brief.append(el('span',status[r.status],'room-state '+r.status));
   brief.append(el('p',[bedLabel(r.category),r.guest,r.arrival===board.today?'Guest arrives today':null].filter(Boolean).join(' · '),'help'));
   p.append(brief);
-  const go=(op,data={})=>save(base+'/'+op,data,()=>room(number));
+  const go=(op,data={})=>save(base+'/'+op,data,()=>{
+    if(op!=='clean'){room(number);return}
+    $('#dialog').close();
+    $('#room-'+number)?.focus({preventScroll:true});
+  });
   const work=el('section',null,'work-step');
   if(r.status==='occupied'){
     work.append(el('h3','Checkout'),el('p','Checkout moves this room to Needs cleaning and opens one cleaning task.','help'),group(btn('Check guest out',()=>go('checkout'),'primary')));
