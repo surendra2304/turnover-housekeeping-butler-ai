@@ -130,23 +130,3 @@ html:has(#dialog[open]),body:has(#dialog[open]){overflow:hidden;overscroll-behav
  #drawer .work-step{padding:10px}
  #drawer .field{margin:8px 0}
 }
-
-/* A quiet, unboxed title and navigation row. */
-.masthead{background:var(--paper);color:var(--linden-green);box-shadow:none;border-bottom:1px solid var(--line)}
-.mast-inner{min-height:56px;padding-block:7px;gap:9px}
-.mast-inner .mark{border:0;background:transparent;color:#8b6b39;width:28px;height:28px}
-.mast-inner p{color:var(--linden-green);font-size:19px}
-.mast-inner p span{color:#616b61;margin-top:3px;font-size:8px}
-.hotel-link{border:0;border-radius:0;color:var(--linden-green);padding:0 3px;min-height:44px}
-.hotel-link:hover{color:var(--linden-green);background:transparent;text-decoration:underline}
-.hotel-link svg{color:#82653a}
-.intro{align-items:baseline;gap:10px;padding:0 0 9px;margin:0 0 11px;border:0;background:none;box-shadow:none}
-.intro h1{font-size:clamp(30px,4.4vw,44px);line-height:1.04}
-.intro .subhead{margin-top:4px}
-@media(max-width:680px){
- main{padding-top:14px}
- .intro{display:block;margin-bottom:9px;padding-bottom:2px}
- .intro h1{font-size:34px}
- .board-at-a-glance{margin-top:8px}
- .messages{margin-top:12px}
-}
