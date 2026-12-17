@@ -176,16 +176,16 @@ body{margin:0;min-height:0}
 #property[data-light=day] .light-sun,#property[data-light=night] .light-moon{display:none}
 
 /* Reuse only the daytime cornice geometry over the original night photograph.
-   The mask ends above the windows, leaving the lamps and wet paving untouched. */
+   Keep each stone fully opaque; feather only in the plain margins to avoid doubled edges. */
 .scene[data-light=night] .facade-day{
   opacity:1;
   z-index:0;
-  mask-image:linear-gradient(to bottom,transparent 16%,#000 17.6%,#000 20.45%,transparent 21.7%);
+  mask-image:linear-gradient(to bottom,transparent 14.8%,#000 15.6%,#000 21.2%,transparent 21.7%);
 }
 .scene[data-light=night] .facade-night{z-index:-1}
 .scene[data-light=night] .facade-day .hotel-photo{filter:brightness(.69) saturate(.87) sepia(.05)}
 @media(orientation:portrait){
   .scene[data-light=night] .facade-day{
-    mask-image:linear-gradient(to bottom,transparent 20.9%,#000 22.2%,#000 28.4%,transparent 29.6%);
+    mask-image:linear-gradient(to bottom,transparent 20.2%,#000 21.15%,#000 29.3%,transparent 29.7%);
   }
 }
