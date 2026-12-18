@@ -13,9 +13,16 @@ function showActionToast(text,tone='saved'){
     alert.textContent='';
   },tone==='pending'?5500:4200);
 }
+function mergeRequestReceipt(board,result,receipt){
+  // Older servers still return the whole board. New servers return one committed message.
+  if(Array.isArray(result.messages))return result;
+  if(!receipt||typeof receipt.original!=='string')throw Error('Could not read the saved request. Check the board before retrying.');
+  const {processing,...message}=receipt;
+  return {...board,messages:[message,...board.messages.filter(m=>m.id!==message.id)]};
+}
 function watchGuestResult(id,messages,refresh){
   // Show quick completions promptly without increasing the idle polling rate.
-  const delays=[300,500,700,950,1250,1650,2100,2300];
+  const delays=[150,250,350,450,650,850,1100,1500,2000,2300];
   let next=0;
   const find=()=>messages()?.find(m=>m.id===id);
   const step=async()=>{

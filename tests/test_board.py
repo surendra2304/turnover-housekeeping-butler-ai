@@ -187,6 +187,34 @@ class BoardTests(unittest.TestCase):
             self.assertEqual(message["original"],"A spare towel please")
             self.assertEqual([t["label"] for t in board["tasks"] if t["message_id"]==receipt["id"]],["spare towel"])
 
+    def test_compact_receipt_is_committed_before_response_without_loading_board(self):
+        hold=threading.Event()
+        def classify(raw):
+            hold.wait(timeout=3)
+            return [("amenity","extra towels")],None
+        with patch.object(app,"classify",side_effect=classify):
+            try:
+                with patch.object(app,"snapshot",side_effect=AssertionError("Unexpected snapshot")):
+                    code,result=self.call("/api/rooms/104/requests",{
+                        "message":"Please send extra towels","background":True,"receipt_only":True})
+                self.assertEqual(code,200)
+                self.assertEqual(set(result),{"submitted_message"})
+                receipt=result["submitted_message"]
+                self.assertTrue(receipt["processing"])
+                self.assertEqual(receipt["room"],104)
+                _,board=self.call("/api/board")
+                stored=next(m for m in board["messages"] if m["id"]==receipt["id"])
+                self.assertEqual(stored["original"],"Please send extra towels")
+                self.assertEqual(stored["status"],"review")
+            finally:
+                hold.set()
+            for _ in range(80):
+                _,board=self.call("/api/board")
+                if any(t["message_id"]==receipt["id"] for t in board["tasks"]):
+                    break
+                time.sleep(.02)
+            self.assertEqual([t["label"] for t in board["tasks"] if t["message_id"]==receipt["id"]],["extra towels"])
+
     def test_guest_message_accepts_one_or_two_characters_but_not_blank(self):
         path="/api/rooms/104/requests"
         with patch.object(app,"classify",return_value=(None,"Staff review")) as classify:

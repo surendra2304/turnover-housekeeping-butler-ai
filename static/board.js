@@ -145,11 +145,14 @@ async function save(path,body,finish){
   notice(p,path.endsWith('/requests')?'Sending request…':'Saving…');
   try{
     const result=await request(path,body);const receipt=result.submitted_message||null;
-    delete result.submitted_message;board=result;versions=JSON.stringify(board);boardTag=null;
+    delete result.submitted_message;
+    const received=mergeRequestReceipt(board,result,receipt);
+    board=received;versions=JSON.stringify(board);boardTag=null;
     const change=path.match(/^\/api\/rooms\/(\d+)\/(checkin|checkout|assign|clean)$/);
     if(change)highlighted=Number(change[1]);
     render();if($('#dialog').open)finish(receipt);
     if(receipt?.processing)refreshGuestResult(receipt.id);
+    else if(receipt?.original)setTimeout(()=>syncShift(true),0);
     const feedback=change?{checkin:'Room '+change[1]+' is now occupied.',checkout:'Room '+change[1]+' added to the cleaning queue.',assign:body.cleaner+' assigned to room '+change[1]+'.',clean:'Room '+change[1]+' is ready.'}[change[2]]:receipt?(receipt.processing?'Request saved. Gemini is checking it.':receipt.status==='filed'?'Request saved. The tasks are under Guest requests.':receipt.status==='review'?'Request saved and sent to staff review.':receipt.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Request saved. Staff have reviewed it.'):(path.endsWith('/claim')||path.endsWith('/review')&&body.action==='claim')?'Request claimed.':path.endsWith('/complete')?'Request completed. The original and work are in Request history.':'Saved.';
     if($('#dialog').open)notice($('#drawer'),feedback);else toast(feedback,receipt?.processing?'pending':receipt?.status==='review'?'review':'saved');
   }
@@ -241,7 +244,7 @@ function guest(number){
     const r=chosenRoom();if(!r)return;
     const message=a.value.trim();
     if(!message){notice(p,'Enter a guest message.',true);return;}
-    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied',background:true},()=>{
+    save('/api/rooms/'+r.number+'/requests',{message,pre_arrival:r.status!=='occupied',background:true,receipt_only:true},()=>{
       $('#dialog').close();
       $('#guest').focus({preventScroll:true});
     });

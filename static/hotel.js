@@ -73,8 +73,9 @@ async function saveRoom(path, payload, resultMessage){
   const claimedId=claim&&(path.endsWith('/claim')||payload.action==='claim')?claim[1]:null;
   const closeOnSuccess=(path.endsWith('/clean')||path.endsWith('/requests')||path.endsWith('/review')&&!claimedId)&&selected===number&&$('#room-detail').open;
   if(closeOnSuccess){selected=null;$('#room-detail').close()}
-  data=result;etag='';controlsKey='';render();
+  data=mergeRequestReceipt(data,result,receipt);etag='';controlsKey='';render();
   if(receipt?.processing)refreshGuestResult(receipt.id);
+  else if(receipt?.original)setTimeout(refresh,0);
   if(closeOnSuccess){
    showActionToast(typeof resultMessage==='function'?resultMessage(receipt):resultMessage,receipt?.processing?'pending':receipt?.status==='review'?'review':'saved');
    windows.get(number)?.focus({preventScroll:true});
@@ -157,7 +158,7 @@ function renderControls(room,clean,reviewMessages,open){
  const form=node('form'), box=node('textarea');box.rows=3;box.maxLength=600;box.required=true;box.placeholder='Example: Could I have extra towels?';
  const send=button('Send request',()=>{},true);send.type='submit';
  form.append(node('p',preArrival?'Log what staff should prepare before check-in.':'Enter what the guest said during their stay.','detail-line'),field('Guest message',box),actions(send));
- form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival,background:true},r=>r?.processing?'Request saved. Gemini is checking it.':r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
+ form.addEventListener('submit',ev=>{ev.preventDefault();const message=box.value.trim();if(!message){feedback('Enter a guest message.',true);return;}saveRoom(base+'/requests',{message,pre_arrival:preArrival,background:true,receipt_only:true},r=>r?.processing?'Request saved. Gemini is checking it.':r?.status==='filed'?'Request saved. Staff can claim it on the board.':r?.status==='archived'?'Guest checked out while the request was being processed. The message is in Request history.':'Guest request saved for staff review.');});
  guest.append(disclosure(preArrival?'Log pre-arrival request':'Log guest request',form));
  }
  root.replaceChildren(work,guest);

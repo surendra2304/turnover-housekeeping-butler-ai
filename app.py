@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS board_versions(sid TEXT PRIMARY KEY, revision INTEGER
 CREATE TABLE IF NOT EXISTS rooms(sid TEXT, number INTEGER, category TEXT, status TEXT, guest TEXT, arrival TEXT, event_at TEXT, PRIMARY KEY(sid,number));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, sid TEXT, room INTEGER, original TEXT, status TEXT, reason TEXT, claimed INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, sid TEXT, room INTEGER, kind TEXT, label TEXT, assignee TEXT, done INTEGER NOT NULL DEFAULT 0, message_id INTEGER);
+CREATE INDEX IF NOT EXISTS request_quota_window ON messages(created,sid) WHERE claimed=1;
 CREATE UNIQUE INDEX IF NOT EXISTS one_turnover ON tasks(sid,room) WHERE kind='cleaning' AND done=0;
 CREATE TABLE IF NOT EXISTS events(sid TEXT, event_id TEXT, room INTEGER, kind TEXT, at TEXT, PRIMARY KEY(sid,event_id));
 """
@@ -352,42 +353,66 @@ def guest_request(sid,num,b):
     if not isinstance(pre_arrival,bool):
         raise Problem(422,"Use an existing stay or mark the request as pre-arrival.")
     background=b.get("background") is True
+    compact=background and b.get("receipt_only") is True
     wrong_room=any(int(n)!=num for n in re.findall(r"\b(?:room|suite)\s*#?\s*(\d{3,4})\b",raw,re.I))
-    with db_open(write=True) as db:
-        seed(db,sid)
-        vacant=room(db,sid,num)["status"]!="occupied"
-        if vacant!=pre_arrival:
-            if "pre_arrival" not in b:
-                raise Problem(409,"Only occupied rooms can receive guest requests.")
-            raise Problem(409,"The room status changed. Reopen the request form and try again.")
-        ident=db.execute("INSERT INTO messages(sid,room,original,status,reason) VALUES(?,?,?,'review',?) RETURNING id",
-                         (sid,num,raw,AI_PENDING)).fetchone()["id"]
-        threshold=dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=1)
-        cutoff=threshold if DATABASE_URL else threshold.strftime("%Y-%m-%d %H:%M:%S")
-        window=" FROM messages WHERE claimed=1 AND created>=?"
-        within=(db.execute("SELECT count(*) AS n"+window,(cutoff,)).fetchone()["n"]<60 and
-                db.execute("SELECT count(*) AS n"+window+" AND sid=?",(cutoff,sid)).fetchone()["n"]<10)
-        if wrong_room or not within:
-            reason="This mentions another room. Staff should confirm." if wrong_room else "The AI demo limit was reached. Staff can still review."
-            finish_guest_request(db,sid,num,ident,None,reason)
-            return request_receipt(db,sid,ident)
-        db.execute("UPDATE messages SET claimed=1 WHERE sid=? AND id=?",(sid,ident))
+
+    def reply(db,processing=False):
+        if compact:
+            return {"submitted_message":{"id":ident,"room":num,"original":raw,
+                "status":"review","reason":reason,"processing":processing}}
+        return request_receipt(db,sid,ident,processing)
+
+    # Reserve a worker before recording the status but start it only after the
+    # original is committed. The receipt never waits for the model or a board scan.
+    reserved=background and not wrong_room and AI_WORKERS.acquire(blocking=False)
+    try:
+        with db_open(write=True) as db:
+            state=db.execute("SELECT status FROM rooms WHERE sid=? AND number=?",(sid,num)).fetchone()
+            if not state:
+                seed(db,sid)
+                state=room(db,sid,num)
+            if (state["status"]!="occupied")!=pre_arrival:
+                if "pre_arrival" not in b:
+                    raise Problem(409,"Only occupied rooms can receive guest requests.")
+                raise Problem(409,"The room status changed. Reopen the request form and try again.")
+            reason=None
+            if wrong_room:
+                reason="This mentions another room. Staff should confirm."
+            elif background and not reserved:
+                reason="Gemini is busy. Staff can handle the original."
+            else:
+                threshold=dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=1)
+                cutoff=threshold if DATABASE_URL else threshold.strftime("%Y-%m-%d %H:%M:%S")
+                quota=db.execute("""SELECT count(*) AS total,
+                    count(CASE WHEN sid=? THEN 1 END) AS board_total
+                    FROM messages WHERE claimed=1 AND created>=?""",(sid,cutoff)).fetchone()
+                if quota["total"]>=60 or quota["board_total"]>=10:
+                    reason="The AI demo limit was reached. Staff can still review."
+            queued=reason is None
+            reason=reason or AI_PENDING
+            ident=db.execute("""INSERT INTO messages(sid,room,original,status,reason,claimed)
+                VALUES(?,?,?,'review',?,?) RETURNING id""",(sid,num,raw,reason,int(queued))).fetchone()["id"]
+            if background or not queued:
+                receipt=reply(db,background and queued)
+        if not queued:
+            return receipt
         if background:
-            receipt=request_receipt(db,sid,ident,True)
-    if background:
-        if AI_WORKERS.acquire(blocking=False):
             try:
                 threading.Thread(target=classify_in_background,args=(sid,num,ident,raw),daemon=True).start()
+                reserved=False # The worker owns the slot now.
                 return receipt
             except RuntimeError:
-                AI_WORKERS.release()
+                reason="Gemini is busy. Staff can handle the original."
+                with db_open(write=True) as db:
+                    finish_guest_request(db,sid,num,ident,None,reason)
+                    return reply(db)
+        items,reason=classify(raw)
         with db_open(write=True) as db:
-            finish_guest_request(db,sid,num,ident,None,"Gemini is busy. Staff can handle the original.")
+            finish_guest_request(db,sid,num,ident,items,reason)
             return request_receipt(db,sid,ident)
-    items,reason=classify(raw)
-    with db_open(write=True) as db:
-        finish_guest_request(db,sid,num,ident,items,reason)
-        return request_receipt(db,sid,ident)
+    finally:
+        if reserved:
+            AI_WORKERS.release()
 
 def review(db,sid,ident,b):
     m=db.execute("SELECT * FROM messages WHERE sid=? AND id=?",(sid,ident)).fetchone()
@@ -451,6 +476,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type",kind+"; charset=utf-8")
         self.send_header("Content-Length",str(len(data)))
         self.send_header("Cache-Control",cache)
+        if getattr(self,"receipt_ms",None) is not None:
+            self.send_header("Server-Timing",f'request_receipt;dur={self.receipt_ms}')
         if getattr(self,"board_etag",None):
             self.send_header("ETag",self.board_etag)
         self.send_header("X-Content-Type-Options","nosniff")
@@ -545,7 +572,11 @@ class Handler(BaseHTTPRequestHandler):
         m=re.fullmatch(r"/api/rooms/(\d{3})/(checkin|checkout|assign|clean|reclean|requests)",path)
         rid=re.fullmatch(r"/api/requests/(\d+)/(review|claim|complete)",path)
         if m and m[2]=="requests":
-            return self.reply(200,guest_request(s,int(m[1]),b))
+            started=time.monotonic()
+            result=guest_request(s,int(m[1]),b)
+            if b.get("background") is True:
+                self.receipt_ms=round((time.monotonic()-started)*1000,1)
+            return self.reply(200,result)
         with db_open(write=True) as db:
             seed(db,s)
             out={}
