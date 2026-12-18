@@ -1,24 +1,32 @@
-# Linden House · Butler AI housekeeping exercise
+# Linden House | Butler AI housekeeping exercise
 
-One phone-first page. Ten fictional rooms grouped by Dirty, Occupied, and Ready.
-Tap a room to check out a guest, assign a cleaner, or finish cleaning. Checkout
-creates one cleaning task; finishing it moves the room to Ready.
+[Live staff board](https://turnover-housekeeping-surendra.onrender.com/) · [Hotel view](https://turnover-housekeeping-surendra.onrender.com/hotel) · [Practice board](https://turnover-housekeeping-surendra.onrender.com/?practice=1)
 
-Use **Guest request** to type a fictional guest message. The server saves the
-original first, then asks Gemini to extract tasks or notes for that room.
-Staff review unclear messages and provider failures in the same page. There is
-no guest portal, live property integration, or login in this exercise.
+The phone-first staff board groups ten fictional rooms by **Needs cleaning**, **Occupied**, and **Ready**. The Hotel view is another way to open and manage the same rooms. No login is needed. Use Practice if you want to try the workflow without changing the shared demo.
 
-Run `python app.py`; open http://localhost:8000. Run
-`python -m unittest discover -s tests -v` for the API checks. Configure
-`GEMINI_API_KEY` and optionally `GEMINI_MODEL` on the server. Never commit a key.
-Model calls in automated tests are simulated. A live provider check is separate.
+## Try it
 
-The normal URL is one shared sample board. Updates appear in open tabs on the
-next poll. `/?practice=1` is an isolated demo board. Free Render instances can
-reset local SQLite on restart; a real hotel would need authenticated access
-and durable storage. The booking API deduplicates event IDs and ignores events
-older than, or equal in time to, the latest applied event for a room.
-Rooms with arrivals today sort first within each status.
+1. Open an occupied room and check the guest out. The room moves to **Needs cleaning** and gets one turnover task.
+2. Assign a cleaner, then select **Mark cleaned**. The room moves to **Ready**. To make it occupied again, open it from Ready and select **Check in**.
+3. Choose **Log request**, select a room, and enter a sample such as “Can I have extra towels, and please skip cleaning today?” The original is saved immediately and remains available if Gemini is unavailable. Choose your name to claim the request, then mark it complete. Completing a guest request never marks the room clean.
+4. The practice queue starts with an **Arrival today** example. Scheduled arrivals sort first within each status group; typing an arrival into a request does not change the booking.
 
-AI assistance: OpenAI's assistant helped implement, test, and document the demo.
+## Run locally
+
+Requires Python 3.12, as used by the Docker build.
+
+```sh
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Open [localhost:8000](http://localhost:8000). Local runs use SQLite by default. Set `GEMINI_API_KEY` in the server environment to enable extraction, and optionally override `GEMINI_MODEL`. Never commit keys or database URLs. The app still saves requests for staff to handle without a model key.
+
+Run `python -m unittest discover -s tests -v`. Automated AI tests use simulated responses. For PostgreSQL tests and migration instructions, see [durable storage](DURABLE_STORAGE.md).
+
+## Engineering note
+
+- **A shared board, not per-device copies.** One backend API stores room state, tasks, and requests. The deployed demo uses PostgreSQL; open screens poll for updates. Practice boards isolate reviewers' changes from the shared board.
+- **Turnover and guest service stay separate.** Checkout and cleaning drive room status. Guest work has its own claim and completion flow. The optional `POST /api/booking-events` endpoint accepts booking updates, deduplicates event IDs, and ignores stale events based on when they happened.
+- **Save first, classify second.** Gemini extracts tasks or notes in the background. The server checks that extracted phrases come from the original text. If the result is unclear or unavailable, staff can read and claim the original without a separate reviewer. The model never decides room status.
+- **Scope and AI use.** This is a fictional demo, not a live hotel or booking integration. A production rollout would need staff authentication, a guest messaging channel, and operational monitoring. AI assistance helped implement and revise the app, generate hotel visuals, and prepare and run tests.

@@ -111,15 +111,6 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(sum(t["room"]==101 and not t["done"] and t["kind"]=="cleaning" for t in b["tasks"]),1)
         self.assertEqual(self.call("/api/booking-events",{**e,"room":102})[0],409)
 
-    def test_groq_benchmark_uses_groq_endpoint_and_model(self):
-        wire={"choices":[{"message":{"content":'{"review":true,"items":[]}'}}]}
-        with patch.object(app.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(wire).encode())) as send:
-            result=app.classify("Please help",("stub","https://api.groq.com/openai/v1","openai/gpt-oss-120b",False))
-        self.assertEqual(result,(None,"The message needs staff judgment."))
-        req=send.call_args.args[0]
-        self.assertEqual(req.full_url,"https://api.groq.com/openai/v1/chat/completions")
-        self.assertEqual(json.loads(req.data)["reasoning_effort"],"low")
-
     def test_gemini_uses_google_regardless_of_legacy_url(self):
         wire={"choices":[{"message":{"content":'{"review":false,"items":[{"kind":"amenity","quote":"extra towels"}]}'}}]}
         with patch.dict(os.environ,{"GEMINI_API_KEY":"gemini-test","OPENAI_API_KEY":"old-test","OPENAI_BASE_URL":"https://invalid.example"},clear=True):

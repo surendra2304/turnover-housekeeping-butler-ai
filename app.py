@@ -1,5 +1,5 @@
 """Turnover: a small demo housekeeping board."""
-import contextlib, hashlib, statistics, threading, time, datetime as dt, http.cookies, json, os, re, secrets, sqlite3
+import contextlib, hashlib, threading, time, datetime as dt, http.cookies, json, os, re, secrets, sqlite3
 import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -265,7 +265,7 @@ def _request_model(request, started):
             print(f"guest_ai_retry status={error.code} attempt=2",flush=True)
             time.sleep(.20)
 
-def classify(raw, settings=None, diagnostics=None):
+def classify(raw, settings=None):
     key,url,model,gemini=settings or model_settings()
     if not key:
         return None,"The AI provider isn't configured. Staff can review this message."
@@ -275,10 +275,6 @@ def classify(raw, settings=None, diagnostics=None):
            'If unclear or unsafe, return {"review":true,"items":[]}.')
     payload={"model":model,"temperature":0,"max_tokens":1400 if gemini else 320,"response_format":{"type":"json_object"},
              "messages":[{"role":"system","content":guide},{"role":"user","content":raw}]}
-    if url=="https://api.groq.com/openai/v1" and model.startswith("openai/gpt-oss"):
-        payload["reasoning_effort"]="low"
-        payload.pop("max_tokens",None)
-        payload["max_completion_tokens"]=1400
     headers={"Content-Type":"application/json"}
     if key:
         headers["Authorization"]="Bearer "+key
@@ -289,24 +285,12 @@ def classify(raw, settings=None, diagnostics=None):
         answer,reason=extract(json.loads(result["choices"][0]["message"]["content"]),raw)
         if gemini:
             print(f"guest_ai_result outcome={'filed' if answer else 'review'} elapsed_ms={round((time.monotonic()-started)*1000)}",flush=True)
-        if diagnostics is not None and reason:
-            diagnostics["result"]=("review" if reason=="The message needs staff judgment." else "invalid_extraction")
         return answer,reason
     except urllib.error.HTTPError as e:
         log_model_error("provider_http",started,e.code)
-        if diagnostics is not None:
-            diagnostics["http"]=e.code
-            try:
-                raw_code=json.loads(e.read(2048)).get("error",{}).get("code")
-                if raw_code in ("invalid_api_key","model_not_found","rate_limit_exceeded","insufficient_quota","json_validate_failed","unsupported_value","model_permission_denied","organization_restricted"):
-                    diagnostics["code"]=raw_code
-            except (OSError,ValueError,AttributeError):
-                pass
         return None,"AI couldn't process this message. The original is saved."
     except (OSError,ValueError,TypeError,KeyError,IndexError) as e:
         log_model_error(type(e).__name__,started)
-        if diagnostics is not None:
-            diagnostics["error_type"]=type(e).__name__
         return None,"AI couldn't process this message. The original is saved."
 
 AI_PENDING = "No Gemini result yet. Staff can act on the original if needed."
@@ -467,7 +451,7 @@ def guest_work(db,sid,ident,op,b):
         db.execute("UPDATE tasks SET done=1 WHERE "+scope,params)
         db.execute("UPDATE messages SET status='completed' WHERE sid=? AND id=?",(sid,ident))
 
-ASSETS={"/request-feedback.js":("request-feedback.js","text/javascript"),"/linden-window-night.webp":("linden-window-night.webp","image/webp"),"/linden-window-day.webp":("linden-window-day.webp","image/webp"),"/linden-night-portrait.webp":("linden-night-portrait.webp","image/webp"),"/linden-night-small.webp":("linden-night-small.webp","image/webp"),"/linden-night.webp":("linden-night.webp","image/webp"),"/linden-day-portrait.webp":("linden-day-portrait.webp","image/webp"),"/linden-day-small.webp":("linden-day-small.webp","image/webp"),"/linden-day.webp":("linden-day.webp","image/webp"),"/linden-theme.css":("linden-theme.css","text/css"),"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/editorial.css":("editorial.css","text/css"),"/courtyard.webp":("courtyard.webp","image/webp"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript"),"/linden-facade.webp":("linden-facade.webp","image/webp"),"/linden-facade-small.webp":("linden-facade-small.webp","image/webp"),"/linden-facade-portrait.webp":("linden-facade-portrait.webp","image/webp")}
+ASSETS={"/request-feedback.js":("request-feedback.js","text/javascript"),"/linden-night-portrait.webp":("linden-night-portrait.webp","image/webp"),"/linden-night-small.webp":("linden-night-small.webp","image/webp"),"/linden-night.webp":("linden-night.webp","image/webp"),"/linden-day-portrait.webp":("linden-day-portrait.webp","image/webp"),"/linden-day-small.webp":("linden-day-small.webp","image/webp"),"/linden-day.webp":("linden-day.webp","image/webp"),"/linden-theme.css":("linden-theme.css","text/css"),"/":("index.html","text/html"),"/styles.css":("styles.css","text/css"),"/board.js":("board.js","text/javascript"),"/hotel":("hotel.html","text/html"),"/hotel/":("hotel.html","text/html"),"/hotel.css":("hotel.css","text/css"),"/hotel.js":("hotel.js","text/javascript")}
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,result,kind="application/json",cache="no-store"):
@@ -596,187 +580,6 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET=do_POST=do_HEAD=dispatch
 
-def run_provider_benchmark(run_id):
-    # Internal startup-only diagnostic: no public endpoint or credential output.
-    inputs=(
-        ("amenity","Please bring two extra towels.",{"amenity"},("two extra towels",)),
-        ("mixed","Please bring two extra towels. Please don't clean today.",{"amenity","preference"},("two extra towels","don't clean today")),
-        ("repair","The air conditioner is leaking; could someone fix it?",{"maintenance"},("air conditioner",)),
-        ("ambiguity","Could somebody help me with that thing?",None,()),
-        ("privacy","Please don't enter until noon.",{"preference"},("until noon",)),
-        ("two-needs","Could you bring more soap? The sink is leaking.",{"amenity","maintenance"},("soap","sink")),
-        ("non-request","Thanks, everything is fine.",None,()),
-    )
-    g=os.getenv("GEMINI_API_KEY","").strip()
-    q=os.getenv("GROQ_API_KEY","").strip()
-    if not g or not q:
-        print(json.dumps({"event":"butler-bench","run":run_id,"state":"missing_key",
-                          "gemini":bool(g),"groq":bool(q)}),flush=True)
-        return
-    options={
-        "gemini":(g,"https://generativelanguage.googleapis.com/v1beta/openai",
-                  os.getenv("GEMINI_MODEL","gemini-3.5-flash-lite"),True),
-        "groq":(q,"https://api.groq.com/openai/v1",
-                os.getenv("GROQ_MODEL","openai/gpt-oss-120b"),False),
-    }
-    def run_case_set(provider):
-        optionset=options[provider]
-        out=[]
-        for label,s,expected,terms in inputs:
-            start=time.monotonic()
-            diagnostics={}
-            extracted,reason=classify(s,optionset,diagnostics)
-            elapsed=round((time.monotonic()-start)*1000)
-            err=reason in ("AI couldn't process this message. The original is saved.",
-                           "An AI result could not be verified.")
-            if expected is None:
-                passed=extracted is None and reason=="The message needs staff judgment."
-            else:
-                quotes=" ".join(quote.lower() for _,quote in (extracted or []))
-                passed=bool(extracted and len(extracted)==len(expected)
-                            and {kind for kind,_ in extracted}==expected
-                            and all(term.lower() in quotes for term in terms))
-            out.append({"case":label,"pass":passed,"error":err,"ms":elapsed,**diagnostics})
-        print(json.dumps({"event":"butler-bench","run":run_id,"provider":provider,
-                          "model":optionset[2],"passed":sum(case["pass"] for case in out),
-                          "count":len(out),"errors":sum(case["error"] for case in out),
-                          "median_ms":statistics.median(case["ms"] for case in out),
-                          "cases":out}),flush=True)
-    workers=[threading.Thread(target=run_case_set,args=(provider,)) for provider in options]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join()
-
-def arm_benchmark():
-    tag=os.getenv("AI_BENCHMARK_RUN","")
-    now=int(time.time())
-    if not re.fullmatch(r"[0-9]{10}",tag) or not 0<=now-int(tag)<=600:
-        return
-    # Don't rerun on a same-instance restart; the window also limits resets on free hosting.
-    stamp=Path("/tmp")/("butler-bench-"+tag)
-    try:
-        stamp.touch(exist_ok=False)
-    except FileExistsError:
-        return
-    threading.Thread(target=run_provider_benchmark,args=(tag,),daemon=True).start()
-
-def clear_shared_guest_history_once():
-    """Owner-approved Dec 17 reset; never erase future requests on restart."""
-    sid="public-demo"
-    key="2026-12-17-owner-clear-guest-history"
-    with db_open(write=True) as db:
-        db.execute("CREATE TABLE IF NOT EXISTS maintenance_actions (id TEXT PRIMARY KEY)")
-        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
-            return None
-        tasks=db.execute("DELETE FROM tasks WHERE sid=? AND message_id IS NOT NULL AND kind<>'cleaning'",(sid,)).rowcount
-        messages=db.execute("DELETE FROM messages WHERE sid=?",(sid,)).rowcount
-        db.execute("INSERT INTO board_versions VALUES(?,1) ON CONFLICT(sid) DO UPDATE SET revision=board_versions.revision+1",(sid,))
-        return {"messages":messages,"guest_tasks":tasks}
-
-
-def seed_shared_cleaning_priority_once():
-    """Owner-requested sample arrival; reuse a dirty room and its current task."""
-    sid="public-demo"
-    key="2026-12-17-owner-add-arrival-priority"
-    with db_open(write=True) as db:
-        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
-            return None
-        due=today()
-        target=db.execute("""SELECT r.number FROM rooms r
-            WHERE r.sid=? AND r.status='dirty' AND r.arrival IS NULL AND EXISTS (
-                SELECT 1 FROM tasks t WHERE t.sid=r.sid AND t.room=r.number AND t.kind='cleaning' AND t.done=0
-            ) ORDER BY r.number DESC LIMIT 1""",(sid,)).fetchone()
-        if not target:
-            return {"status":"no_unreserved_cleaning_task"}
-        number=target["number"]
-        db.execute("UPDATE rooms SET arrival=? WHERE sid=? AND number=?",(due,sid,number))
-        return {"status":"scheduled","room":number,"date":due}
-
-
-def seed_vacant_priority_demo_once():
-    """Fallback when no current cleaning task can be reused."""
-    sid="public-demo"
-    key="2026-12-17-owner-vacant-room-priority-example"
-    with db_open(write=True) as db:
-        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
-            return None
-        due=today()
-        existing=db.execute("""SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=?
-            ORDER BY number LIMIT 1""",(sid,due)).fetchone()
-        if existing:
-            return {"status":"already_present","room":existing["number"],"date":due}
-        target=db.execute("""SELECT number FROM rooms WHERE sid=? AND status='ready' AND arrival IS NULL
-            ORDER BY CASE WHEN number=102 THEN 0 ELSE 1 END,number LIMIT 1""",(sid,)).fetchone()
-        if not target:
-            return {"status":"no_unreserved_vacant_room"}
-        number=target["number"]
-        db.execute("UPDATE rooms SET status='dirty',arrival=? WHERE sid=? AND number=?",(due,sid,number))
-        clean_task(db,sid,number)
-        return {"status":"created","room":number,"date":due}
-
-
-def fill_shared_demo_cleaning_queue_once():
-    """Leave three active turnovers, exactly one flagged by today's arrival."""
-    sid="public-demo"
-    key="2026-12-17-owner-three-cleaning-one-priority"
-    with db_open(write=True) as db:
-        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
-            return None
-        due=today()
-        existing=[dict(row) for row in db.execute("""SELECT r.number,r.arrival FROM rooms r
-            WHERE r.sid=? AND r.status='dirty' AND EXISTS (
-                SELECT 1 FROM tasks t WHERE t.sid=r.sid AND t.room=r.number AND t.kind='cleaning' AND t.done=0
-            ) ORDER BY r.number""",(sid,))]
-        priorities=[x["number"] for x in existing if x["arrival"]==due]
-        needed=3-len(existing)
-        if needed<0 or len(priorities)>1:
-            return {"status":"existing_work_preserved","total":len(existing),"priority":priorities}
-        newcomers=[row["number"] for row in db.execute("""SELECT number FROM rooms
-            WHERE sid=? AND status='ready' AND arrival IS NULL ORDER BY number LIMIT ?""",(sid,needed))]
-        reuse=[x["number"] for x in existing if x["arrival"] is None]
-        priority=priorities[0] if priorities else (reuse+newcomers or [None])[0]
-        if len(newcomers)!=needed or priority is None:
-            return {"status":"not_enough_unreserved_rooms","total":len(existing),"priority":priorities}
-        for number in newcomers:
-            db.execute("UPDATE rooms SET status='dirty' WHERE sid=? AND number=?",(sid,number))
-            clean_task(db,sid,number)
-        if not priorities:
-            db.execute("UPDATE rooms SET arrival=? WHERE sid=? AND number=?",(due,sid,priority))
-        return {"status":"ready","total":3,"priority":priority,
-                "regular":sorted(n for n in [x["number"] for x in existing]+newcomers if n!=priority)}
-
-
-def tidy_shared_walkthrough_board_once():
-    """Reset the two verified test notes and restore the sample priority queue."""
-    sid="public-demo"
-    key="2026-12-17-video-start-board"
-    with db_open(write=True) as db:
-        if not db.execute("INSERT INTO maintenance_actions(id) VALUES(?) ON CONFLICT DO NOTHING",(key,)).rowcount:
-            return None
-        removed=0
-        for ident,text in ((35,"Hi"),(36,"I want to eat")):
-            match=db.execute("SELECT id FROM messages WHERE sid=? AND id=? AND original=? AND status='completed'",
-                             (sid,ident,text)).fetchone()
-            if match:
-                db.execute("DELETE FROM tasks WHERE sid=? AND message_id=? AND kind<>'cleaning'",(sid,ident))
-                removed+=db.execute("DELETE FROM messages WHERE sid=? AND id=?",(sid,ident)).rowcount
-        due=today()
-        dirty=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='dirty'",(sid,)).fetchone()["n"]
-        already=db.execute("SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=? ORDER BY number LIMIT 1",(sid,due)).fetchone()
-        target=db.execute("SELECT status,arrival FROM rooms WHERE sid=? AND number=103",(sid,)).fetchone()
-        if dirty==2 and not already and target and target["status"]=="ready" and target["arrival"]==due:
-            db.execute("UPDATE rooms SET status='dirty' WHERE sid=? AND number=103",(sid,))
-            clean_task(db,sid,103)
-        if removed:
-            db.execute("INSERT INTO board_versions VALUES(?,1) ON CONFLICT(sid) DO UPDATE SET revision=board_versions.revision+1",(sid,))
-        occupied=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='occupied'",(sid,)).fetchone()["n"]
-        dirty=db.execute("SELECT count(*) AS n FROM rooms WHERE sid=? AND status='dirty'",(sid,)).fetchone()["n"]
-        priorities=[r["number"] for r in db.execute("SELECT number FROM rooms WHERE sid=? AND status='dirty' AND arrival=?",(sid,due))]
-        remaining=db.execute("SELECT count(*) AS n FROM messages WHERE sid=?",(sid,)).fetchone()["n"]
-        return {"removed_test_messages":removed,"remaining_messages":remaining,"dirty":dirty,"occupied":occupied,"priority":priorities}
-
-
 if __name__=="__main__":
     init()
     encoded_snapshot=os.environ.get("BOARD_IMPORT_SNAPSHOT","")
@@ -799,22 +602,6 @@ if __name__=="__main__":
             marked=db.execute("SELECT to_regclass('board_imports') IS NOT NULL AS present").fetchone()["present"]
             if not marked or not db.execute("SELECT 1 FROM board_imports WHERE sid=?",("public-demo",)).fetchone():
                 raise SystemExit("The shared board snapshot has not been imported.")
-    cleared=clear_shared_guest_history_once()
-    if cleared is not None:
-        print("shared_guest_history_reset="+json.dumps(cleared),flush=True)
-    priority=seed_shared_cleaning_priority_once()
-    if priority is not None:
-        print("shared_sample_priority="+json.dumps(priority),flush=True)
-    demo_priority=seed_vacant_priority_demo_once()
-    if demo_priority is not None:
-        print("shared_vacant_priority="+json.dumps(demo_priority),flush=True)
-    demo_queue=fill_shared_demo_cleaning_queue_once()
-    if demo_queue is not None:
-        print("shared_three_cleaning="+json.dumps(demo_queue),flush=True)
-    walkthrough=tidy_shared_walkthrough_board_once()
-    if walkthrough is not None:
-        print("walkthrough_board_ready="+json.dumps(walkthrough),flush=True)
     srv=ThreadingHTTPServer(("0.0.0.0",int(os.getenv("PORT","8000"))),Handler)
-    arm_benchmark()
     srv.serve_forever()
 
