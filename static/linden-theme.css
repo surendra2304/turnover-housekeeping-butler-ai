@@ -14,3 +14,25 @@
   --linden-pale:#f4f0e7;
   --linden-trim:#ded8ca;
 }
+
+/* High-contrast, light action feedback on the staff board and hotel view. */
+body .action-toast {
+  display:none; position:fixed; z-index:20; left:auto; right:16px;
+  bottom:max(16px, env(safe-area-inset-bottom)); box-sizing:border-box;
+  max-width:min(380px, calc(100% - 32px)); margin:0; padding:12px 16px 12px 38px;
+  background:#f2fbf5; color:#173a2a; border:1px solid #abc9b6;
+  border-radius:12px; box-shadow:0 8px 26px #16281e30; pointer-events:none;
+  font:650 14px/1.42 system-ui,sans-serif; text-align:left;
+}
+body .action-toast.shown { display:block; }
+body .action-toast::before {
+  content:"✓"; position:absolute; left:14px; top:12px; color:#23704d;
+  font-size:15px; line-height:1.4;
+}
+body .action-toast[data-tone=pending] { background:#f7f9fd; color:#293d55; border-color:#becfe0; }
+body .action-toast[data-tone=pending]::before { content:"◷"; color:#355c87; }
+body .action-toast[data-tone=review] { background:#fff8e9; color:#624311; border-color:#e1c99c; }
+body .action-toast[data-tone=review]::before { content:"!"; color:#8a5b12; }
+body .action-toast[data-tone=error] { background:#fff2eb; color:#762c19; border-color:#e4b6a9; }
+body .action-toast[data-tone=error]::before { content:"!"; color:#9c3924; }
+.message-processing .message-label { color:#355c87; }

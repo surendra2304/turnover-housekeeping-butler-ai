@@ -76,7 +76,7 @@ async function saveRoom(path, payload, resultMessage){
   data=result;etag='';controlsKey='';render();
   if(receipt?.processing)refreshGuestResult(receipt.id);
   if(closeOnSuccess){
-   $('#connection').textContent=typeof resultMessage==='function'?resultMessage(receipt):resultMessage;
+   showActionToast(typeof resultMessage==='function'?resultMessage(receipt):resultMessage,receipt?.processing?'pending':receipt?.status==='review'?'review':'saved');
    windows.get(number)?.focus({preventScroll:true});
   }else if(selected===number){
    feedback(typeof resultMessage==='function'?resultMessage(receipt):resultMessage);
@@ -201,13 +201,8 @@ function render(){
  }
  if(selected!=null)renderDetail();
 }
-function refreshGuestResult(id,remaining=7){
-  setTimeout(async()=>{
-    const pending=()=>data?.messages.some(m=>m.id===id&&m.reason==='No Gemini result yet. Staff can act on the original if needed.'&&m.status==='review');
-    if(!pending())return;
-    await refresh();
-    if(remaining>1&&pending())refreshGuestResult(id,remaining-1);
-  },1600);
+function refreshGuestResult(id){
+  watchGuestResult(id,()=>data?.messages,refresh);
 }
 async function refresh(){
  if(loading||saving)return;loading=true;const epoch=actionEpoch;
