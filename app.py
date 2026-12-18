@@ -73,6 +73,16 @@ def db_open(*,write=False,snapshot_read=False):
     finally:
         db.close()
 
+def prepare_dec18_demo_priority(db, date):
+    # One-time sample booking date; do not touch practice boards or later days.
+    if date != "2026-12-18":
+        return
+    db.execute("""UPDATE rooms SET arrival=?
+        WHERE sid='public-demo' AND number=102 AND status='dirty' AND arrival IS NULL
+        AND EXISTS (SELECT 1 FROM tasks WHERE sid='public-demo' AND room=102 AND kind='cleaning' AND done=0)
+        AND NOT EXISTS (SELECT 1 FROM rooms WHERE sid='public-demo' AND status='dirty' AND arrival=?)""",
+        (date,date))
+
 def init():
     if not DATABASE_URL:
         with db_open() as db:
@@ -98,6 +108,7 @@ def init():
                 db.execute(f"DROP TRIGGER IF EXISTS linden_revision ON {table}")
                 db.execute(f"""CREATE TRIGGER linden_revision AFTER INSERT OR UPDATE ON {table}
                     FOR EACH ROW EXECUTE FUNCTION linden_bump_revision()""")
+            prepare_dec18_demo_priority(db, today())
         else:
             for statement in SCHEMA.split(";"):
                 if statement.strip():

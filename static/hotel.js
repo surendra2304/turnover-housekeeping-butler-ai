@@ -140,7 +140,10 @@ function renderControls(room,clean,reviewMessages,open){
  }
  for(const m of data.messages.filter(m=>m.room===room.number&&m.status==='filed')){
   const items=open.filter(t=>t.message_id===m.id);if(!items.length)continue;
-  const title='Manage: '+items[0].label+(items.length>1?' + '+(items.length-1)+' more':'');
+  const title='Manage request';
+  const labels=node('ul',null,'request-items');
+  for(const item of items)labels.append(node('li',item.label));
+  guest.append(labels);
   const owner=items.find(t=>t.assignee)?.assignee,endpoint='/api/requests/'+m.id;
   if(owner){
    const claimed=disclosure(title,node('p','Claimed by '+owner,'detail-line'),...(items.some(t=>t.kind==='manual')?[node('p','Confirm any unclear details with the guest before completing.','detail-line')]:[]),actions(button('Complete request',()=>saveRoom(endpoint+'/complete',{},'Request completed. The original and work are in Request history.'),true)));
